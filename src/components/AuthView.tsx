@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   updateProfile,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { auth } from '../firebase';
 import { SCHEMA_LIMITS } from '../types';
+import { BlindeckLogo } from './BlindeckLogo';
 import heroWorkspaceImg from '../assets/images/blindeck_hero_workspace_1796689029882.jpg';
 
 interface AuthViewProps {
@@ -127,6 +129,10 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialNotice }) => {
         }
         const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
         await updateProfile(cred.user, { displayName: trimmedName });
+        auth.languageCode = 'es';
+        await sendEmailVerification(cred.user, {
+          url: window.location.origin + window.location.pathname,
+        });
       } catch (err) {
         setError(mapFirebaseAuthError(err));
       } finally {
@@ -183,11 +189,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialNotice }) => {
         />
 
         {/* Top Wordmark */}
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center font-display font-extrabold text-xl text-white shadow-lg shadow-blue-900/40">
-            B
-          </div>
-          <span className="text-2xl font-extrabold tracking-tight font-display">Blindeck</span>
+        <div className="relative z-10">
+          <BlindeckLogo size="lg" theme="dark" />
         </div>
 
         {/* Center Narrative */}
@@ -236,7 +239,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialNotice }) => {
             </div>
             <div className="flex items-start gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10">
               <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-              <span>Acceso inmediato con cuenta protegida</span>
+              <span>Verificación segura por correo electrónico</span>
             </div>
           </div>
         </div>
@@ -293,8 +296,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialNotice }) => {
             </h2>
             <p className="text-sm text-slate-500 mt-1">
               {mode === 'login'
-                ? 'Ingresa con tu correo electrónico y contraseña.'
-                : 'Completa tus datos para registrarte e ingresar de inmediato.'}
+                ? 'Ingresa con tu correo electrónico verificado y contraseña.'
+                : 'Completa tus datos. Te enviaremos un enlace de confirmación a tu correo.'}
             </p>
           </div>
 
@@ -465,7 +468,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialNotice }) => {
                     ? 'Procesando...'
                     : mode === 'login'
                       ? 'Iniciar sesión'
-                      : 'Crear cuenta'}
+                      : 'Crear cuenta y enviar código'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>

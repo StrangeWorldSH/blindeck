@@ -21,6 +21,7 @@ import {
   StudentYear,
   UserProfile,
 } from '../types';
+import { BlindeckLogo } from './BlindeckLogo';
 import academicBannerImg from '../assets/images/blindeck_academic_banner_1796689029785.jpg';
 
 interface OnboardingWizardProps {
@@ -29,41 +30,28 @@ interface OnboardingWizardProps {
 }
 
 export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onCompleted }) => {
-  const [step, setStep] = useState<'role' | 'year_or_subject' | 'student_subject' | 'deliverable'>(
-    'role'
-  );
+  const [step, setStep] = useState<'role' | 'year_or_subject' | 'deliverable'>('role');
   const [accountType, setAccountType] = useState<'estudiante' | 'profesor' | ''>('');
-  const [selectedYear, setSelectedYear] = useState<StudentYear | ''>('');
   const [teacherYearFilter, setTeacherYearFilter] = useState<'all' | StudentYear>('all');
   const [subjectOrYear, setSubjectOrYear] = useState('');
   const [preferredDeliverables, setPreferredDeliverables] = useState('');
   const [saving, setSaving] = useState(false);
   const [bannerLoaded, setBannerLoaded] = useState(true);
 
-  const visibleSubjects = useMemo(() => {
-    if (accountType === 'estudiante') {
-      return getSubjectsForYear(selectedYear || undefined);
-    }
-    return getSubjectsForYear(teacherYearFilter === 'all' ? undefined : teacherYearFilter);
-  }, [accountType, selectedYear, teacherYearFilter]);
+  const visibleTeacherSubjects = useMemo(
+    () => getSubjectsForYear(teacherYearFilter === 'all' ? undefined : teacherYearFilter),
+    [teacherYearFilter]
+  );
 
   const handleSelectRole = (role: 'estudiante' | 'profesor') => {
     setAccountType(role);
-    setSelectedYear('');
     setSubjectOrYear('');
     setTeacherYearFilter('all');
     setStep('year_or_subject');
   };
 
   const handleSelectStudentYear = (year: StudentYear) => {
-    setSelectedYear(year);
     setSubjectOrYear(year);
-    setStep('student_subject');
-  };
-
-  const handleSelectStudentSubject = (subject: string) => {
-    if (!selectedYear) return;
-    setSubjectOrYear(`${selectedYear} · ${subject}`);
     setStep('deliverable');
   };
 
@@ -103,26 +91,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
 
   const handleBack = () => {
     if (step === 'deliverable') {
-      setStep(accountType === 'estudiante' ? 'student_subject' : 'year_or_subject');
-    } else if (step === 'student_subject') {
       setStep('year_or_subject');
     } else {
       setStep('role');
     }
   };
 
-  const stepNumber =
-    step === 'role'
-      ? 1
-      : step === 'year_or_subject'
-        ? 2
-        : step === 'student_subject'
-          ? 3
-          : accountType === 'estudiante'
-            ? 4
-            : 3;
-
-  const totalSteps = accountType === 'estudiante' ? 4 : 3;
+  const stepNumber = step === 'role' ? 1 : step === 'year_or_subject' ? 2 : 3;
+  const totalSteps = 3;
 
   const getDeliverableIcon = (option: string) => {
     if (option === 'Diapositivas') return <Presentation className="w-5 h-5" />;
@@ -154,10 +130,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
           <div className="relative z-10 space-y-4">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-600 text-white font-display font-bold text-sm flex items-center justify-center">
-                  B
-                </div>
-                <span className="text-sm font-bold font-display tracking-tight">Blindeck</span>
+                <BlindeckLogo size="sm" theme="dark" />
                 <span className="text-slate-500" aria-hidden="true">·</span>
                 <span className="text-xs font-medium text-blue-300 font-mono tabular-nums">
                   Paso {stepNumber} de {totalSteps}
@@ -188,21 +161,16 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 {step === 'role' && '¿Eres estudiante o profesor?'}
                 {step === 'year_or_subject' &&
-                  (accountType === 'profesor' ? '¿Qué materia impartes?' : '¿De qué año eres?')}
-                {step === 'student_subject' && `Materias de ${selectedYear}`}
+                  (accountType === 'profesor' ? '¿Qué materia impartes?' : '¿Eres de...?')}
                 {step === 'deliverable' && '¿Qué quieres hacer...?'}
               </h1>
               <p className="text-sm text-slate-300 mt-1">
                 {step === 'role' &&
-                  'Personalizaremos tus opciones y materias disponibles según tu perfil.'}
+                  'Personalizaremos tu espacio de trabajo según tu rol académico.'}
                 {step === 'year_or_subject' &&
                   (accountType === 'profesor'
-                    ? 'Puedes filtrar por año para ver las materias correspondientes.'
-                    : 'Mostraremos únicamente las materias habilitadas en tu año escolar.')}
-                {step === 'student_subject' &&
-                  (selectedYear === '1er año' || selectedYear === '2do año'
-                    ? 'En 1er y 2do año se incluye Arte y Patrimonio.'
-                    : 'De 3er año en adelante se habilitan Física y Química.')}
+                    ? 'Filtra por año para mostrar Física y Química desde 3er año o Arte y Patrimonio en 1er y 2do año.'
+                    : 'Selecciona tu año actual para continuar.')}
                 {step === 'deliverable' &&
                   'Elige el formato principal de proyectos que deseas crear.'}
               </p>
@@ -237,7 +205,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
                       </div>
                       <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
                         De 1er a 5to año. Solicita presentaciones, sitios web o aplicaciones para
-                        tus materias.
+                        tus proyectos.
                       </p>
                     </div>
                   </button>
@@ -256,13 +224,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
                         <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-700 group-hover:translate-x-0.5 transition-all" />
                       </div>
                       <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
-                        Diseña recursos interactivos, guías web y diapositivas para tus clases.
+                        Diseña recursos interactivos, guías web y diapositivas para tus materias.
                       </p>
                     </div>
                   </button>
                 </div>
               )}
 
+              {/* Teacher Subject Picker (with year filter) */}
               {step === 'year_or_subject' && accountType === 'profesor' && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl overflow-x-auto">
@@ -294,7 +263,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {visibleSubjects.map((subject) => (
+                    {visibleTeacherSubjects.map((subject) => (
                       <button
                         key={subject}
                         type="button"
@@ -317,6 +286,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
                 </div>
               )}
 
+              {/* Student Year Picker (direct to deliverable step!) */}
               {step === 'year_or_subject' && accountType === 'estudiante' && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {STUDENT_YEARS.map((year, idx) => (
@@ -330,22 +300,6 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
                         <div className="text-xs font-mono text-slate-400">0{idx + 1}</div>
                         <div className="text-base font-bold text-slate-900 mt-0.5">{year}</div>
                       </div>
-                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-700 shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {step === 'student_subject' && accountType === 'estudiante' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {visibleSubjects.map((subject) => (
-                    <button
-                      key={subject}
-                      type="button"
-                      onClick={() => handleSelectStudentSubject(subject)}
-                      className="group text-left px-4 py-3.5 rounded-xl border border-slate-200 hover:border-blue-600 hover:bg-blue-50/40 bg-white transition-colors flex items-center justify-between gap-3"
-                    >
-                      <span className="text-sm font-semibold text-slate-900">{subject}</span>
                       <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-700 shrink-0" />
                     </button>
                   ))}

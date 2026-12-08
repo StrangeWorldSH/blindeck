@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signOut, User } from 'firebase/auth';
+import { applyActionCode, onAuthStateChanged, reload, signOut, User } from 'firebase/auth';
 import {
   collection,
   doc,
@@ -33,6 +33,8 @@ import {
 } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthView, PENDING_PHONE_STORAGE_KEY } from './components/AuthView';
+import { EmailVerificationView } from './components/EmailVerificationView';
+import { BlindeckLogo } from './components/BlindeckLogo';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { ClientHomeView } from './components/ClientHomeView';
 import { NewRequestModal } from './components/NewRequestModal';
@@ -45,6 +47,8 @@ type ActiveTab = 'home' | 'messages' | 'solicitudes' | 'pricing';
 function AppShell() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [isEmailVerified, setIsEmailVerified] = useState(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
@@ -68,14 +72,40 @@ function AppShell() {
   } | null>(null);
 
   const isAdmin = useMemo(
-    () => Boolean(user?.email?.toLowerCase() === ADMIN_EMAIL),
-    [user?.email]
+    () => Boolean(isEmailVerified && user?.email?.toLowerCase() === ADMIN_EMAIL),
+    [user?.email, isEmailVerified]
   );
+
+  // Handle Firebase email verification redirect link (?mode=verifyEmail&oobCode=...)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get('mode');
+    const oobCode = params.get('oobCode');
+    if (mode === 'verifyEmail' && oobCode) {
+      applyActionCode(auth, oobCode)
+        .then(async () => {
+          if (auth.currentUser) {
+            await reload(auth.currentUser);
+            await auth.currentUser.getIdToken(true);
+            setIsEmailVerified(Boolean(auth.currentUser.emailVerified));
+          } else {
+            setAuthNotice('Tu correo ha sido verificado. Ahora puedes iniciar sesión.');
+          }
+        })
+        .catch(() => {
+          setAuthNotice('El enlace de verificación ya fue usado o expiró.');
+        })
+        .finally(() => {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        });
+    }
+  }, []);
 
   // Auth listener
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
+      setIsEmailVerified(Boolean(firebaseUser?.emailVerified));
       setAuthReady(true);
       if (!firebaseUser) {
         setProfile(null);
@@ -89,9 +119,9 @@ function AppShell() {
     return unsub;
   }, []);
 
-  // Load or bootstrap user profile once authenticated
+  // Load or bootstrap user profile once verified
   useEffect(() => {
-    if (!authReady || !user) {
+    if (!authReady || !user || !isEmailVerified) {
       setProfileLoading(false);
       return;
     }
@@ -154,11 +184,11 @@ function AppShell() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, user?.uid]);
+  }, [authReady, user?.uid, isEmailVerified]);
 
   // Subscribe to pricing config
   useEffect(() => {
-    if (!authReady || !user) return;
+    if (!authReady || !user || !isEmailVerified) return;
     const unsub = onSnapshot(
       doc(db, 'settings', 'pricing'),
       (snap) => {
@@ -171,11 +201,11 @@ function AppShell() {
       (err) => handleFirestoreError(err, OperationType.GET, 'settings/pricing')
     );
     return unsub;
-  }, [authReady, user?.uid]);
+  }, [authReady, user?.uid, isEmailVerified]);
 
   // Subscribe to client's own requests
   useEffect(() => {
-    if (!authReady || !user) return;
+    if (!authReady || !user || !isEmailVerified) return;
     setMyRequestsLoading(true);
     const q = query(collection(db, 'requests'), where('userId', '==', user.uid), limit(50));
     const unsub = onSnapshot(
@@ -195,11 +225,11 @@ function AppShell() {
       (err) => handleFirestoreError(err, OperationType.LIST, 'requests')
     );
     return unsub;
-  }, [authReady, user?.uid]);
+  }, [authReady, user?.uid, isEmailVerified]);
 
   // Subscribe to ALL requests for Admin ("Solicitudes")
   useEffect(() => {
-    if (!authReady || !user || !isAdmin) return;
+    if (!authReady || !user || !isEmailVerified || !isAdmin) return;
     setAdminRequestsLoading(true);
     const q = query(collection(db, 'requests'), orderBy('createdAt', 'desc'), limit(100));
     const unsub = onSnapshot(
@@ -211,11 +241,11 @@ function AppShell() {
       (err) => handleFirestoreError(err, OperationType.LIST, 'requests')
     );
     return unsub;
-  }, [authReady, user?.uid, isAdmin]);
+  }, [authReady, user?.uid, isEmailVerified, isAdmin]);
 
   // Subscribe to unread conversation indicator
   useEffect(() => {
-    if (!authReady || !user) return;
+    if (!authReady || !user || !isEmailVerified) return;
     if (isAdmin) {
       const q = query(
         collection(db, 'conversations'),
@@ -243,7 +273,7 @@ function AppShell() {
       );
       return unsub;
     }
-  }, [authReady, user?.uid, isAdmin]);
+  }, [authReady, user?.uid, isEmailVerified, isAdmin]);
 
   if (!authReady) {
     return (
@@ -254,7 +284,16 @@ function AppShell() {
   }
 
   if (!user) {
-    return <AuthView />;
+    return <AuthView initialNotice={authNotice} />;
+  }
+
+  if (!isEmailVerified) {
+    return (
+      <EmailVerificationView
+        user={user}
+        onVerified={() => setIsEmailVerified(true)}
+      />
+    );
   }
 
   if (profileLoading || !profile) {
@@ -288,13 +327,8 @@ function AppShell() {
   const NavItems = () => (
     <div className="flex flex-col h-full justify-between">
       <div className="space-y-6">
-        <div className="px-2 pt-1 flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-700 text-white font-display font-extrabold text-base flex items-center justify-center shrink-0">
-            B
-          </div>
-          <span className="text-lg font-extrabold tracking-tight text-slate-900 font-display whitespace-nowrap">
-            Blindeck
-          </span>
+        <div className="px-2 pt-1">
+          <BlindeckLogo size="md" theme="light" />
         </div>
 
         <nav className="space-y-1">

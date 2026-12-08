@@ -24,11 +24,11 @@ service cloud.firestore {
     }
 
     function isVerified() {
-      return isSignedIn();
+      return isSignedIn() && request.auth.token.email_verified == true;
     }
 
     function isAdmin() {
-      return isSignedIn() && request.auth.token.email == 'strangeworldsh@gmail.com';
+      return isVerified() && request.auth.token.email == 'strangeworldsh@gmail.com';
     }
 
     function isOwner(userId) {
