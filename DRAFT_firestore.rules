@@ -1,0 +1,387 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'strangeworldsh@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUrl(url) {
+      return url is string && url.size() >= 8 && url.size() <= 500 && url.matches('^https?://.+');
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validators
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'fullName', 'email', 'phone', 'role',
+        'accountType', 'subjectOrYear', 'preferredDeliverables',
+        'onboardingCompleted', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'fullName', 'email', 'phone', 'role',
+        'accountType', 'subjectOrYear', 'preferredDeliverables',
+        'onboardingCompleted', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && data.phone is string && data.phone.size() <= 30
+      && data.role in ['user', 'admin']
+      && data.accountType in ['pendiente', 'estudiante', 'profesor']
+      && data.subjectOrYear is string && data.subjectOrYear.size() <= 100
+      && data.preferredDeliverables is string && data.preferredDeliverables.size() <= 100
+      && data.onboardingCompleted is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectRequest(data) {
+      return data.keys().hasAll([
+        'id', 'userId', 'userName', 'userEmail', 'userPhone',
+        'userAccountType', 'userSubjectOrYear', 'projectType',
+        'title', 'description', 'topic', 'style', 'dueDate', 'notes',
+        'status', 'basePrice', 'discountCode', 'discountPercent',
+        'finalPrice', 'deliveryLink', 'customHtml', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'userId', 'userName', 'userEmail', 'userPhone',
+        'userAccountType', 'userSubjectOrYear', 'projectType',
+        'title', 'description', 'topic', 'style', 'dueDate', 'notes',
+        'status', 'basePrice', 'discountCode', 'discountPercent',
+        'finalPrice', 'deliveryLink', 'customHtml', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.userId)
+      && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+      && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 160
+      && data.userPhone is string && data.userPhone.size() >= 5 && data.userPhone.size() <= 30
+      && data.userAccountType in ['estudiante', 'profesor']
+      && data.userSubjectOrYear is string && data.userSubjectOrYear.size() <= 100
+      && data.projectType in ['Diapositivas', 'Web', 'App', 'Diapositivas Webs + Apps', 'Web + App', 'Todas las anteriores']
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+      && data.description is string && data.description.size() >= 5 && data.description.size() <= 2000
+      && data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 1000
+      && data.style is string && data.style.size() >= 2 && data.style.size() <= 500
+      && data.dueDate is string && data.dueDate.size() >= 4 && data.dueDate.size() <= 30 && data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+      && data.notes is string && data.notes.size() <= 1000
+      && data.status in ['pendiente', 'pago_pendiente', 'confirmado', 'cancelado']
+      && data.basePrice is number && data.basePrice >= 0 && data.basePrice <= 10000
+      && data.discountCode is string && data.discountCode.size() <= 40
+      && data.discountPercent is number && data.discountPercent >= 0 && data.discountPercent <= 100
+      && data.finalPrice is number && data.finalPrice >= 0 && data.finalPrice <= 10000
+      && data.deliveryLink is string && data.deliveryLink.size() <= 500
+      && (data.status != 'confirmado' || isValidUrl(data.deliveryLink))
+      && data.customHtml is string && data.customHtml.size() <= 100000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPricingConfig(data) {
+      return data.keys().hasAll([
+        'slidesPrice', 'webPrice', 'appPrice', 'bothPrice', 'allPrice', 'currency', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'slidesPrice', 'webPrice', 'appPrice', 'bothPrice', 'allPrice', 'currency', 'updatedAt'
+      ])
+      && data.slidesPrice is number && data.slidesPrice >= 0 && data.slidesPrice <= 10000
+      && data.webPrice is number && data.webPrice >= 0 && data.webPrice <= 10000
+      && data.appPrice is number && data.appPrice >= 0 && data.appPrice <= 10000
+      && data.bothPrice is number && data.bothPrice >= 0 && data.bothPrice <= 10000
+      && data.allPrice is number && data.allPrice >= 0 && data.allPrice <= 10000
+      && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDiscountCode(data) {
+      return data.keys().hasAll([
+        'code', 'discountPercent', 'active', 'description', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'code', 'discountPercent', 'active', 'description', 'createdAt', 'updatedAt'
+      ])
+      && data.code is string && data.code.size() >= 2 && data.code.size() <= 40 && data.code.matches('^[A-Z0-9_\\-]+$')
+      && data.discountPercent is number && data.discountPercent >= 1 && data.discountPercent <= 100
+      && data.active is bool
+      && data.description is string && data.description.size() <= 160
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+        'userId', 'userName', 'userEmail', 'adminInitiated',
+        'lastMessageText', 'lastMessageSender', 'lastMessageAt',
+        'unreadByAdmin', 'unreadByClient'
+      ])
+      && data.keys().hasOnly([
+        'userId', 'userName', 'userEmail', 'adminInitiated',
+        'lastMessageText', 'lastMessageSender', 'lastMessageAt',
+        'unreadByAdmin', 'unreadByClient'
+      ])
+      && isValidId(data.userId)
+      && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+      && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 160
+      && data.adminInitiated is bool
+      && data.lastMessageText is string && data.lastMessageText.size() >= 1 && data.lastMessageText.size() <= 500
+      && data.lastMessageSender in ['admin', 'client']
+      && data.lastMessageAt is timestamp
+      && data.unreadByAdmin is bool
+      && data.unreadByClient is bool;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+        'id', 'senderId', 'senderRole', 'senderName', 'text', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'senderId', 'senderRole', 'senderName', 'text', 'createdAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.senderId)
+      && data.senderRole in ['admin', 'client']
+      && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
+      && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+      && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{userId}
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && (incoming().role == 'user' || (isAdmin() && incoming().role == 'admin'))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'phone', 'accountType', 'subjectOrYear',
+              'preferredDeliverables', 'onboardingCompleted', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /requests/{requestId}
+    // -------------------------------------------------------------------------
+    match /requests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        isAdmin() || (isVerified() && existing().userId == request.auth.uid)
+      );
+
+      allow list: if isAdmin() || (isVerified() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(requestId)
+        && isVerified()
+        && isValidProjectRequest(incoming())
+        && incoming().id == requestId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pendiente'
+        && incoming().deliveryLink == ''
+        && incoming().customHtml == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(requestId)
+        && isValidProjectRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'deliveryLink', 'customHtml', 'updatedAt'
+            ])
+          )
+          || (
+            isVerified()
+            && existing().userId == request.auth.uid
+            && existing().status == 'pendiente'
+            && incoming().status == 'cancelado'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /settings/{settingId}
+    // -------------------------------------------------------------------------
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'pricing' && isVerified();
+      allow list: if false;
+
+      allow create, update: if isValidId(settingId)
+        && settingId == 'pricing'
+        && isAdmin()
+        && isValidPricingConfig(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /discountCodes/{codeId}
+    // -------------------------------------------------------------------------
+    match /discountCodes/{codeId} {
+      allow get: if isValidId(codeId) && isVerified();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(codeId)
+        && isAdmin()
+        && isValidDiscountCode(incoming())
+        && incoming().code == codeId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(codeId)
+        && isAdmin()
+        && isValidDiscountCode(incoming())
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(codeId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /conversations/{conversationId}
+    // -------------------------------------------------------------------------
+    match /conversations/{conversationId} {
+      allow get: if isValidId(conversationId) && (isAdmin() || isOwner(conversationId));
+      allow list: if isAdmin() || (isVerified() && resource.data.userId == request.auth.uid);
+
+      // Only admin can initiate a conversation
+      allow create: if isValidId(conversationId)
+        && isAdmin()
+        && isValidConversation(incoming())
+        && incoming().userId == conversationId
+        && incoming().adminInitiated == true
+        && incoming().lastMessageAt == request.time;
+
+      allow update: if isValidId(conversationId)
+        && isValidConversation(incoming())
+        && incoming().userId == existing().userId
+        && incoming().userEmail == existing().userEmail
+        && incoming().userName == existing().userName
+        && (
+          (
+            isAdmin()
+            && incoming().adminInitiated == true
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'adminInitiated', 'lastMessageText', 'lastMessageSender',
+              'lastMessageAt', 'unreadByAdmin', 'unreadByClient'
+            ])
+          )
+          || (
+            isOwner(conversationId)
+            && existing().adminInitiated == true
+            && incoming().adminInitiated == true
+            && (
+              (
+                incoming().lastMessageSender == 'client'
+                && incoming().lastMessageAt == request.time
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'lastMessageText', 'lastMessageSender',
+                  'lastMessageAt', 'unreadByAdmin', 'unreadByClient'
+                ])
+              )
+              || (
+                incoming().diff(existing()).affectedKeys().hasOnly(['unreadByClient'])
+                && incoming().unreadByClient == false
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // Subcollection: /conversations/{conversationId}/messages/{messageId}
+      // -----------------------------------------------------------------------
+      match /messages/{messageId} {
+        allow get: if isValidId(conversationId) && isValidId(messageId) && (isAdmin() || isOwner(conversationId));
+        allow list: if isValidId(conversationId) && (isAdmin() || isOwner(conversationId));
+
+        allow create: if isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().id == messageId
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time
+          && (
+            (
+              isAdmin()
+              && incoming().senderRole == 'admin'
+              && existsAfter(/databases/$(database)/documents/conversations/$(conversationId))
+            )
+            || (
+              isOwner(conversationId)
+              && incoming().senderRole == 'client'
+              && exists(/databases/$(database)/documents/conversations/$(conversationId))
+              && get(/databases/$(database)/documents/conversations/$(conversationId)).data.adminInitiated == true
+            )
+          );
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

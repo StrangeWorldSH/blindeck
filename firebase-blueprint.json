@@ -1,0 +1,344 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil de usuario registrado (estudiante o profesor) con preferencias de onboarding.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["pendiente", "estudiante", "profesor"]
+        },
+        "subjectOrYear": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "preferredDeliverables": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "phone",
+        "role",
+        "accountType",
+        "subjectOrYear",
+        "preferredDeliverables",
+        "onboardingCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectRequest": {
+      "title": "ProjectRequest",
+      "description": "Solicitud de proyecto académico o digital enviada por un cliente.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "userPhone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 30
+        },
+        "userAccountType": {
+          "type": "string",
+          "enum": ["estudiante", "profesor"]
+        },
+        "userSubjectOrYear": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "projectType": {
+          "type": "string",
+          "enum": [
+            "Diapositivas",
+            "Web",
+            "App",
+            "Diapositivas Webs + Apps",
+            "Web + App",
+            "Todas las anteriores"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1000
+        },
+        "style": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 30,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pendiente", "pago_pendiente", "confirmado", "cancelado"]
+        },
+        "basePrice": {
+          "type": "number"
+        },
+        "discountCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "discountPercent": {
+          "type": "number"
+        },
+        "finalPrice": {
+          "type": "number"
+        },
+        "deliveryLink": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "customHtml": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "userName",
+        "userEmail",
+        "userPhone",
+        "userAccountType",
+        "userSubjectOrYear",
+        "projectType",
+        "title",
+        "description",
+        "topic",
+        "style",
+        "dueDate",
+        "notes",
+        "status",
+        "basePrice",
+        "discountCode",
+        "discountPercent",
+        "finalPrice",
+        "deliveryLink",
+        "customHtml",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PricingConfig": {
+      "title": "PricingConfig",
+      "description": "Precios base configurables por el administrador.",
+      "type": "object",
+      "properties": {
+        "slidesPrice": { "type": "number" },
+        "webPrice": { "type": "number" },
+        "appPrice": { "type": "number" },
+        "bothPrice": { "type": "number" },
+        "allPrice": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "slidesPrice",
+        "webPrice",
+        "appPrice",
+        "bothPrice",
+        "allPrice",
+        "currency",
+        "updatedAt"
+      ]
+    },
+    "DiscountCode": {
+      "title": "DiscountCode",
+      "description": "Código de descuento gestionado por el administrador.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "discountPercent": { "type": "number" },
+        "active": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code",
+        "discountPercent",
+        "active",
+        "description",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Hilo de mensajería entre un cliente y el administrador.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "adminInitiated": { "type": "boolean" },
+        "lastMessageText": { "type": "string", "maxLength": 500 },
+        "lastMessageSender": { "type": "string", "enum": ["admin", "client"] },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "unreadByAdmin": { "type": "boolean" },
+        "unreadByClient": { "type": "boolean" }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "userEmail",
+        "adminInitiated",
+        "lastMessageText",
+        "lastMessageSender",
+        "lastMessageAt",
+        "unreadByAdmin",
+        "unreadByClient"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Mensaje individual dentro de una conversación.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderRole": { "type": "string", "enum": ["admin", "client"] },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "senderId",
+        "senderRole",
+        "senderName",
+        "text",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfiles privados y preferencias académicas de cada usuario."
+    },
+    "/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/ProjectRequest" },
+      "description": "Solicitudes de proyectos enviadas por los clientes."
+    },
+    "/settings/pricing": {
+      "schema": { "$ref": "#/entities/PricingConfig" },
+      "description": "Tarifas vigentes de la plataforma."
+    },
+    "/discountCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/DiscountCode" },
+      "description": "Códigos de descuento configurables."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Estado del chat entre cada cliente y el administrador."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Historial de mensajes dentro de cada conversación."
+    }
+  }
+}
