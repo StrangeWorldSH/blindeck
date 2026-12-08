@@ -73,10 +73,9 @@ export const PROJECT_TYPES = [
   'App',
   'Web + App',
   'Diapositivas Webs + Apps',
-  'Todas las anteriores',
 ] as const;
 
-export type ProjectType = (typeof PROJECT_TYPES)[number];
+export type ProjectType = (typeof PROJECT_TYPES)[number] | 'Todas las anteriores';
 
 export const SCHEMA_LIMITS = {
   fullNameMin: 2,

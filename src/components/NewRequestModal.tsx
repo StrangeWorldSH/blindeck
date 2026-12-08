@@ -7,13 +7,10 @@ import {
   extractYearFromDetail,
   getPriceForProjectType,
   getSubjectsForYear,
-  parseTeacherSubjects,
   PricingConfig,
   PROJECT_TYPES,
   ProjectType,
   SCHEMA_LIMITS,
-  STUDENT_YEARS,
-  StudentYear,
   UserProfile,
 } from '../types';
 
@@ -36,27 +33,14 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
     [profile.subjectOrYear]
   );
 
-  const [teacherYear, setTeacherYear] = useState<StudentYear | 'all'>('all');
-
-  const availableSubjects = useMemo(() => {
-    if (isStudent) {
-      return getSubjectsForYear(studentYear);
-    }
-    return getSubjectsForYear(teacherYear === 'all' ? undefined : teacherYear);
-  }, [isStudent, studentYear, teacherYear]);
-
-  const teacherSavedSubjects = useMemo(
-    () => (isStudent ? [] : parseTeacherSubjects(profile.subjectOrYear)),
-    [isStudent, profile.subjectOrYear]
+  const availableStudentSubjects = useMemo(
+    () => (isStudent ? getSubjectsForYear(studentYear) : []),
+    [isStudent, studentYear]
   );
 
-  const initialSubject = useMemo(() => {
-    const matched = teacherSavedSubjects.find((s) => availableSubjects.includes(s));
-    if (matched) return matched;
-    return availableSubjects[0] || 'Matemáticas';
-  }, [teacherSavedSubjects, availableSubjects]);
-
-  const [selectedSubject, setSelectedSubject] = useState(initialSubject);
+  const [selectedSubject, setSelectedSubject] = useState(
+    () => availableStudentSubjects[0] || 'Matemáticas'
+  );
   const [projectType, setProjectType] = useState<ProjectType>('Web');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -74,13 +58,7 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleTeacherYearChange = (nextYear: StudentYear | 'all') => {
-    setTeacherYear(nextYear);
-    const valid = getSubjectsForYear(nextYear === 'all' ? undefined : nextYear);
-    if (!valid.includes(selectedSubject)) {
-      setSelectedSubject(valid[0] || 'Matemáticas');
-    }
-  };
+  const teacherAssignedSubjects = profile.subjectOrYear.trim() || 'Docente';
 
   const basePrice = useMemo(
     () => getPriceForProjectType(projectType, pricing),
@@ -167,9 +145,7 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
 
     const academicSummary = isStudent
       ? `${studentYear} · ${selectedSubject}`
-      : teacherYear === 'all'
-        ? selectedSubject
-        : `${teacherYear} · ${selectedSubject}`;
+      : teacherAssignedSubjects;
 
     setSubmitting(true);
     const requestId = `req_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -220,20 +196,20 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl my-8 overflow-hidden shadow-xl">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 bg-slate-50/70">
+    <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-2xl my-8 overflow-hidden shadow-2xl">
+        <div className="px-6 py-5 bg-[#0b1120] text-white flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">¿Qué quieres crear?</h2>
-            <p className="text-xs text-slate-500">
-              Blindeck · Configura el formato, materia y detalles de entrega.
+            <h2 className="text-lg font-bold tracking-tight">¿Qué quieres crear?</h2>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Blindeck · Configura el formato y detalles de entrega.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar modal"
-            className="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60"
+            className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-white/10 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -270,39 +246,34 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
             </div>
           </div>
 
-          {/* Selector de Año (Profesores) y Materia filtrada */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-semibold text-slate-700">
-                Materia del proyecto ({isStudent ? studentYear : 'según año seleccionado'})
+          {/* Materia: selector filtrado para estudiantes, asignación automática para profesores */}
+          {isStudent ? (
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                Materia del proyecto ({studentYear})
               </label>
-              {!isStudent && (
-                <select
-                  value={teacherYear}
-                  onChange={(e) => handleTeacherYearChange(e.target.value as StudentYear | 'all')}
-                  className="px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                >
-                  <option value="all">Todos los años</option>
-                  {STUDENT_YEARS.map((y) => (
-                    <option key={y} value={y}>
-                      {y}
-                    </option>
-                  ))}
-                </select>
-              )}
+              <select
+                value={selectedSubject}
+                onChange={(e) => setSelectedSubject(e.target.value)}
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                {availableStudentSubjects.map((subj) => (
+                  <option key={subj} value={subj}>
+                    {subj}
+                  </option>
+                ))}
+              </select>
             </div>
-            <select
-              value={selectedSubject}
-              onChange={(e) => setSelectedSubject(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-            >
-              {availableSubjects.map((subj) => (
-                <option key={subj} value={subj}>
-                  {subj}
-                </option>
-              ))}
-            </select>
-          </div>
+          ) : (
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col gap-1">
+              <span className="text-xs font-semibold text-slate-700">
+                Materia(s) asignada(s) automáticamente a tu solicitud
+              </span>
+              <span className="text-sm font-medium text-slate-900">
+                {teacherAssignedSubjects}
+              </span>
+            </div>
+          )}
 
           {error && (
             <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800">

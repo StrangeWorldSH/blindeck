@@ -45,6 +45,20 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
   const [linkError, setLinkError] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
+  const adminStats = useMemo(() => {
+    const active = requests.filter(
+      (r) => r.status === 'pendiente' || r.status === 'pago_pendiente'
+    ).length;
+    const confirmed = requests.filter((r) => r.status === 'confirmado');
+    const confirmedRevenue = confirmed.reduce((sum, r) => sum + (r.finalPrice || 0), 0);
+    return {
+      total: requests.length,
+      active,
+      confirmedCount: confirmed.length,
+      confirmedRevenue,
+    };
+  }, [requests]);
+
   const filteredRequests = useMemo(() => {
     const q = search.trim().toLowerCase();
     return requests.filter((r) => {
@@ -139,9 +153,37 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Admin Summary Strip */}
+      <section className="bg-[#0b1120] text-white rounded-3xl p-6 grid grid-cols-2 sm:grid-cols-4 gap-5 shadow-md">
+        <div>
+          <div className="text-xs text-slate-400">Solicitudes totales</div>
+          <div className="font-mono tabular-nums text-2xl sm:text-3xl font-bold mt-1">
+            {adminStats.total}
+          </div>
+        </div>
+        <div>
+          <div className="text-xs text-slate-400">Por atender</div>
+          <div className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-amber-400 mt-1">
+            {adminStats.active}
+          </div>
+        </div>
+        <div>
+          <div className="text-xs text-slate-400">Confirmadas</div>
+          <div className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-emerald-400 mt-1">
+            {adminStats.confirmedCount}
+          </div>
+        </div>
+        <div>
+          <div className="text-xs text-slate-400">Confirmado (USD)</div>
+          <div className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-blue-300 mt-1">
+            ${adminStats.confirmedRevenue.toFixed(2)}
+          </div>
+        </div>
+      </section>
+
       {/* Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl overflow-x-auto">
+        <div className="flex items-center gap-1 p-1 bg-white border border-slate-200/90 rounded-xl overflow-x-auto shadow-2xs">
           {(
             [
               { key: 'all', label: `Todas (${requests.length})` },
@@ -157,8 +199,8 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
               onClick={() => setStatusFilter(tab.key)}
               className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 statusFilter === tab.key
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
             >
               {tab.label}
@@ -166,14 +208,14 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
           ))}
         </div>
 
-        <div className="relative w-full md:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+        <div className="relative w-full md:w-80">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar cliente, correo, teléfono o título..."
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+            className="w-full pl-10 pr-3.5 py-2 text-sm bg-white border border-slate-200/90 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-2xs"
           />
         </div>
       </div>
@@ -182,19 +224,22 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-4 space-y-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-24 bg-white border border-slate-200 rounded-2xl animate-pulse" />
+              <div
+                key={i}
+                className="h-28 bg-white border border-slate-200/80 rounded-2xl animate-pulse"
+              />
             ))}
           </div>
-          <div className="lg:col-span-8 h-[520px] bg-white border border-slate-200 rounded-2xl animate-pulse" />
+          <div className="lg:col-span-8 h-[520px] bg-white border border-slate-200/80 rounded-3xl animate-pulse" />
         </div>
       ) : filteredRequests.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center text-sm text-slate-500">
+        <div className="bg-white border border-slate-200/90 rounded-3xl p-12 text-center text-sm text-slate-500">
           No hay solicitudes en esta categoría todavía.
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* List of Requests */}
-          <div className="lg:col-span-4 space-y-2.5">
+          <div className="lg:col-span-4 space-y-3">
             {filteredRequests.map((req) => {
               const isSelected = selected?.id === req.id;
               return (
@@ -204,8 +249,8 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                   onClick={() => setSelectedId(req.id)}
                   className={`w-full text-left p-4 rounded-2xl border transition-all ${
                     isSelected
-                      ? 'bg-white border-blue-700 ring-1 ring-blue-700 shadow-xs'
-                      : 'bg-white border-slate-200 hover:border-slate-300'
+                      ? 'bg-white border-blue-600 ring-1 ring-blue-600 shadow-sm'
+                      : 'bg-white border-slate-200/90 hover:border-slate-300'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -215,14 +260,13 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                     <StatusIndicator status={req.status} />
                   </div>
                   <div className="text-xs text-slate-700 font-medium mt-1.5">
-                    {req.userName} · {req.userAccountType}
+                    {req.userName} · <span className="capitalize">{req.userAccountType}</span>
                   </div>
-                  <div className="text-xs text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
+                  <div className="text-xs text-slate-500 mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                     <span>{req.projectType}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">${req.finalPrice.toFixed(2)}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">{req.dueDate}</span>
+                    <span className="font-mono tabular-nums font-semibold text-slate-900">
+                      ${req.finalPrice.toFixed(2)} · {req.dueDate}
+                    </span>
                   </div>
                 </button>
               );
@@ -231,15 +275,17 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
 
           {/* Selected Request Detail */}
           {selected && (
-            <div className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-6 space-y-6">
-              {/* Header + Client Info */}
-              <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-200">
+            <div className="lg:col-span-8 bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-7 space-y-6">
+              {/* Header + Client Action */}
+              <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-100">
                 <div>
                   <div className="text-xs text-slate-500">
                     {selected.projectType} · Entrega deseada:{' '}
                     <span className="font-mono tabular-nums">{selected.dueDate}</span>
                   </div>
-                  <h2 className="text-xl font-bold text-slate-900 mt-1">{selected.title}</h2>
+                  <h2 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">
+                    {selected.title}
+                  </h2>
                 </div>
                 <button
                   type="button"
@@ -250,7 +296,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                       email: selected.userEmail,
                     })
                   }
-                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-[#0b1120] hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition-colors whitespace-nowrap"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                   <span>Escribir al cliente</span>
@@ -258,7 +304,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
               </div>
 
               {/* Client Contact & Academic Data */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-slate-50/90 text-sm">
                 <div className="flex items-center gap-2.5">
                   <User className="w-4 h-4 text-slate-500 shrink-0" />
                   <div>
@@ -289,30 +335,30 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
               </div>
 
               {/* Request Specifications */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm">
                 <div>
-                  <div className="text-xs text-slate-500">Temática</div>
-                  <div className="text-slate-900 mt-0.5">{selected.topic}</div>
+                  <div className="text-xs font-medium text-slate-400">Temática</div>
+                  <div className="text-slate-900 font-medium mt-1">{selected.topic}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-500">Estilo solicitado</div>
-                  <div className="text-slate-900 mt-0.5">{selected.style}</div>
+                  <div className="text-xs font-medium text-slate-400">Estilo solicitado</div>
+                  <div className="text-slate-900 font-medium mt-1">{selected.style}</div>
                 </div>
-                <div className="sm:col-span-2">
-                  <div className="text-xs text-slate-500">Descripción</div>
-                  <p className="text-slate-800 mt-0.5 whitespace-pre-line leading-relaxed">
+                <div className="sm:col-span-2 pt-3 border-t border-slate-100">
+                  <div className="text-xs font-medium text-slate-400">Descripción</div>
+                  <p className="text-slate-800 mt-1 whitespace-pre-line leading-relaxed">
                     {selected.description}
                   </p>
                 </div>
                 {selected.notes && (
-                  <div className="sm:col-span-2">
-                    <div className="text-xs text-slate-500">Notas adicionales</div>
-                    <p className="text-slate-700 mt-0.5">{selected.notes}</p>
+                  <div className="sm:col-span-2 pt-3 border-t border-slate-100">
+                    <div className="text-xs font-medium text-slate-400">Notas adicionales</div>
+                    <p className="text-slate-700 mt-1">{selected.notes}</p>
                   </div>
                 )}
                 <div>
-                  <div className="text-xs text-slate-500">Precio final</div>
-                  <div className="font-mono tabular-nums font-bold text-slate-900 mt-0.5">
+                  <div className="text-xs font-medium text-slate-400">Precio final</div>
+                  <div className="font-mono tabular-nums font-bold text-slate-900 mt-1">
                     ${selected.finalPrice.toFixed(2)} USD{' '}
                     {selected.discountCode && (
                       <span className="text-xs font-normal text-emerald-700">
@@ -323,12 +369,12 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                 </div>
                 {selected.deliveryLink && (
                   <div>
-                    <div className="text-xs text-slate-500">Enlace de entrega</div>
+                    <div className="text-xs font-medium text-slate-400">Enlace de entrega</div>
                     <a
                       href={isValidHttpUrl(selected.deliveryLink) ? selected.deliveryLink : '#'}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-blue-700 hover:underline text-xs break-all mt-0.5 inline-block"
+                      className="text-blue-700 hover:underline text-xs break-all mt-1 inline-block"
                     >
                       {selected.deliveryLink}
                     </a>
@@ -337,8 +383,10 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
               </div>
 
               {/* Status Controls */}
-              <div className="pt-4 border-t border-slate-200 space-y-2.5">
-                <div className="text-xs font-medium text-slate-600">Cambiar estado de la solicitud</div>
+              <div className="pt-4 border-t border-slate-100 space-y-2.5">
+                <div className="text-xs font-semibold text-slate-700">
+                  Cambiar estado de la solicitud
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {(
                     [
@@ -357,8 +405,8 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                         onClick={() => void handleStatusChange(selected, st.key)}
                         className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap ${
                           active
-                            ? 'bg-slate-900 text-white border-slate-900'
-                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                            ? 'bg-blue-700 text-white border-blue-700'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                         }`}
                       >
                         {st.label}
@@ -369,7 +417,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
               </div>
 
               {/* HTML Injection Field for Client */}
-              <div className="pt-4 border-t border-slate-200 space-y-3">
+              <div className="pt-4 border-t border-slate-100 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
@@ -377,13 +425,13 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                       <span>HTML para mostrar al cliente</span>
                     </h3>
                     <p className="text-xs text-slate-500">
-                      Pega el código HTML completo que la web cargará en la vista del cliente.
+                      Pega el código HTML completo que se cargará en el inicio del cliente.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setPreviewHtml((p) => !p)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>{previewHtml ? 'Ver editor' : 'Previsualizar HTML'}</span>
@@ -391,7 +439,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                 </div>
 
                 {previewHtml ? (
-                  <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                  <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
                     <iframe
                       title="Previsualización Admin HTML"
                       srcDoc={htmlDraft}
@@ -405,7 +453,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                     value={htmlDraft}
                     onChange={(e) => setHtmlDraft(e.target.value)}
                     placeholder="<!doctype html><html><body><h1>Vista previa del proyecto</h1></body></html>"
-                    className="w-full p-3 text-xs font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 bg-slate-50"
+                    className="w-full p-4 text-xs font-mono border border-slate-800 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-600 bg-[#0b1120] text-slate-100 placeholder:text-slate-500"
                   />
                 )}
 
@@ -436,7 +484,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
       {/* Confirm Link Modal */}
       {confirmModalReq && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Confirmar proyecto</h3>

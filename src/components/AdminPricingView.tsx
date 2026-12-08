@@ -132,7 +132,7 @@ export const AdminPricingView: React.FC<AdminPricingViewProps> = ({ pricing }) =
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Editable Prices */}
-      <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+      <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-7 space-y-5">
         <div>
           <h2 className="text-lg font-bold text-slate-900">Tarifas de proyectos</h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -228,7 +228,7 @@ export const AdminPricingView: React.FC<AdminPricingViewProps> = ({ pricing }) =
       </div>
 
       {/* Discount Codes */}
-      <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+      <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-7 space-y-5">
         <div>
           <h2 className="text-lg font-bold text-slate-900">Códigos de descuento</h2>
           <p className="text-xs text-slate-500 mt-0.5">
