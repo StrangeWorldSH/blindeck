@@ -324,11 +324,11 @@ function AppShell() {
     (r) => r.status === 'pendiente' || r.status === 'pago_pendiente'
   ).length;
 
-  const userInitials = useMemo(() => {
-    const parts = (profile.fullName || 'U').trim().split(/\s+/);
-    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    return (parts[0][0] || 'U').toUpperCase();
-  }, [profile.fullName]);
+  const nameParts = (profile.fullName || 'U').trim().split(/\s+/);
+  const userInitials =
+    nameParts.length >= 2
+      ? `${nameParts[0][0]}${nameParts[1][0]}`.toUpperCase()
+      : (nameParts[0][0] || 'U').toUpperCase();
 
   const NavItems = () => (
     <div className="flex flex-col h-full justify-between text-slate-200">
