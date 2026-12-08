@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   createUserWithEmailAndPassword,
-  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   updateProfile,
@@ -128,9 +127,6 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialNotice }) => {
         }
         const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
         await updateProfile(cred.user, { displayName: trimmedName });
-        await sendEmailVerification(cred.user, {
-          url: window.location.origin + window.location.pathname,
-        });
       } catch (err) {
         setError(mapFirebaseAuthError(err));
       } finally {
@@ -240,7 +236,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialNotice }) => {
             </div>
             <div className="flex items-start gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10">
               <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-              <span>Verificación por correo en Firebase</span>
+              <span>Acceso inmediato con cuenta protegida</span>
             </div>
           </div>
         </div>
@@ -297,8 +293,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialNotice }) => {
             </h2>
             <p className="text-sm text-slate-500 mt-1">
               {mode === 'login'
-                ? 'Ingresa con tu correo electrónico verificado y contraseña.'
-                : 'Completa tus datos. Te enviaremos un código de verificación por correo.'}
+                ? 'Ingresa con tu correo electrónico y contraseña.'
+                : 'Completa tus datos para registrarte e ingresar de inmediato.'}
             </p>
           </div>
 
@@ -469,7 +465,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialNotice }) => {
                     ? 'Procesando...'
                     : mode === 'login'
                       ? 'Iniciar sesión'
-                      : 'Crear cuenta y enviar verificación'}
+                      : 'Crear cuenta'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { applyActionCode, onAuthStateChanged, reload, signOut, User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import {
   collection,
   doc,
@@ -33,7 +33,6 @@ import {
 } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthView, PENDING_PHONE_STORAGE_KEY } from './components/AuthView';
-import { EmailVerificationView } from './components/EmailVerificationView';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { ClientHomeView } from './components/ClientHomeView';
 import { NewRequestModal } from './components/NewRequestModal';
@@ -46,8 +45,6 @@ type ActiveTab = 'home' | 'messages' | 'solicitudes' | 'pricing';
 function AppShell() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [isEmailVerified, setIsEmailVerified] = useState(false);
-  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
@@ -71,40 +68,14 @@ function AppShell() {
   } | null>(null);
 
   const isAdmin = useMemo(
-    () => Boolean(isEmailVerified && user?.email?.toLowerCase() === ADMIN_EMAIL),
-    [user?.email, isEmailVerified]
+    () => Boolean(user?.email?.toLowerCase() === ADMIN_EMAIL),
+    [user?.email]
   );
-
-  // Handle Firebase email verification redirect link (?mode=verifyEmail&oobCode=...)
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const mode = params.get('mode');
-    const oobCode = params.get('oobCode');
-    if (mode === 'verifyEmail' && oobCode) {
-      applyActionCode(auth, oobCode)
-        .then(async () => {
-          if (auth.currentUser) {
-            await reload(auth.currentUser);
-            await auth.currentUser.getIdToken(true);
-            setIsEmailVerified(Boolean(auth.currentUser.emailVerified));
-          } else {
-            setAuthNotice('Tu correo ha sido verificado. Ahora puedes iniciar sesión.');
-          }
-        })
-        .catch(() => {
-          setAuthNotice('El enlace de verificación ya fue usado o expiró.');
-        })
-        .finally(() => {
-          window.history.replaceState({}, document.title, window.location.pathname);
-        });
-    }
-  }, []);
 
   // Auth listener
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
-      setIsEmailVerified(Boolean(firebaseUser?.emailVerified));
       setAuthReady(true);
       if (!firebaseUser) {
         setProfile(null);
@@ -118,9 +89,9 @@ function AppShell() {
     return unsub;
   }, []);
 
-  // Load or bootstrap user profile once verified
+  // Load or bootstrap user profile once authenticated
   useEffect(() => {
-    if (!authReady || !user || !isEmailVerified) {
+    if (!authReady || !user) {
       setProfileLoading(false);
       return;
     }
@@ -183,11 +154,11 @@ function AppShell() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, user?.uid, isEmailVerified]);
+  }, [authReady, user?.uid]);
 
   // Subscribe to pricing config
   useEffect(() => {
-    if (!authReady || !user || !isEmailVerified) return;
+    if (!authReady || !user) return;
     const unsub = onSnapshot(
       doc(db, 'settings', 'pricing'),
       (snap) => {
@@ -200,11 +171,11 @@ function AppShell() {
       (err) => handleFirestoreError(err, OperationType.GET, 'settings/pricing')
     );
     return unsub;
-  }, [authReady, user?.uid, isEmailVerified]);
+  }, [authReady, user?.uid]);
 
   // Subscribe to client's own requests
   useEffect(() => {
-    if (!authReady || !user || !isEmailVerified) return;
+    if (!authReady || !user) return;
     setMyRequestsLoading(true);
     const q = query(collection(db, 'requests'), where('userId', '==', user.uid), limit(50));
     const unsub = onSnapshot(
@@ -224,11 +195,11 @@ function AppShell() {
       (err) => handleFirestoreError(err, OperationType.LIST, 'requests')
     );
     return unsub;
-  }, [authReady, user?.uid, isEmailVerified]);
+  }, [authReady, user?.uid]);
 
   // Subscribe to ALL requests for Admin ("Solicitudes")
   useEffect(() => {
-    if (!authReady || !user || !isEmailVerified || !isAdmin) return;
+    if (!authReady || !user || !isAdmin) return;
     setAdminRequestsLoading(true);
     const q = query(collection(db, 'requests'), orderBy('createdAt', 'desc'), limit(100));
     const unsub = onSnapshot(
@@ -240,11 +211,11 @@ function AppShell() {
       (err) => handleFirestoreError(err, OperationType.LIST, 'requests')
     );
     return unsub;
-  }, [authReady, user?.uid, isEmailVerified, isAdmin]);
+  }, [authReady, user?.uid, isAdmin]);
 
   // Subscribe to unread conversation indicator
   useEffect(() => {
-    if (!authReady || !user || !isEmailVerified) return;
+    if (!authReady || !user) return;
     if (isAdmin) {
       const q = query(
         collection(db, 'conversations'),
@@ -272,7 +243,7 @@ function AppShell() {
       );
       return unsub;
     }
-  }, [authReady, user?.uid, isEmailVerified, isAdmin]);
+  }, [authReady, user?.uid, isAdmin]);
 
   if (!authReady) {
     return (
@@ -283,16 +254,7 @@ function AppShell() {
   }
 
   if (!user) {
-    return <AuthView initialNotice={authNotice} />;
-  }
-
-  if (!isEmailVerified) {
-    return (
-      <EmailVerificationView
-        user={user}
-        onVerified={() => setIsEmailVerified(true)}
-      />
-    );
+    return <AuthView />;
   }
 
   if (profileLoading || !profile) {
