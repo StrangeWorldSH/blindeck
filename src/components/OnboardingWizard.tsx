@@ -17,6 +17,7 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   DELIVERABLE_OPTIONS,
   getSubjectsForYear,
+  SCHEMA_LIMITS,
   STUDENT_YEARS,
   StudentYear,
   UserProfile,
@@ -33,6 +34,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
   const [step, setStep] = useState<'role' | 'year_or_subject' | 'deliverable'>('role');
   const [accountType, setAccountType] = useState<'estudiante' | 'profesor' | ''>('');
   const [teacherYearFilter, setTeacherYearFilter] = useState<'all' | StudentYear>('all');
+  const [selectedTeacherSubjects, setSelectedTeacherSubjects] = useState<string[]>([]);
   const [subjectOrYear, setSubjectOrYear] = useState('');
   const [preferredDeliverables, setPreferredDeliverables] = useState('');
   const [saving, setSaving] = useState(false);
@@ -46,6 +48,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
   const handleSelectRole = (role: 'estudiante' | 'profesor') => {
     setAccountType(role);
     setSubjectOrYear('');
+    setSelectedTeacherSubjects([]);
     setTeacherYearFilter('all');
     setStep('year_or_subject');
   };
@@ -55,10 +58,18 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
     setStep('deliverable');
   };
 
-  const handleSelectTeacherSubject = (subject: string) => {
-    const label =
-      teacherYearFilter === 'all' ? subject : `${subject} (${teacherYearFilter})`;
-    setSubjectOrYear(label);
+  const handleToggleTeacherSubject = (subject: string) => {
+    setSelectedTeacherSubjects((prev) =>
+      prev.includes(subject) ? prev.filter((item) => item !== subject) : [...prev, subject]
+    );
+  };
+
+  const handleConfirmTeacherSubjects = () => {
+    if (selectedTeacherSubjects.length === 0) return;
+    const formatted = selectedTeacherSubjects
+      .join(', ')
+      .slice(0, SCHEMA_LIMITS.subjectOrYearMax);
+    setSubjectOrYear(formatted);
     setStep('deliverable');
   };
 
@@ -70,7 +81,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
     try {
       const payload = {
         accountType,
-        subjectOrYear,
+        subjectOrYear: subjectOrYear.slice(0, SCHEMA_LIMITS.subjectOrYearMax),
         preferredDeliverables: deliverable,
         onboardingCompleted: true,
         updatedAt: serverTimestamp(),
@@ -78,7 +89,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
       await updateDoc(doc(db, 'users', profile.uid), payload);
       onCompleted({
         accountType,
-        subjectOrYear,
+        subjectOrYear: payload.subjectOrYear,
         preferredDeliverables: deliverable,
         onboardingCompleted: true,
       });
@@ -161,7 +172,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 {step === 'role' && '¿Eres estudiante o profesor?'}
                 {step === 'year_or_subject' &&
-                  (accountType === 'profesor' ? '¿Qué materia impartes?' : '¿Eres de...?')}
+                  (accountType === 'profesor' ? '¿Qué materias impartes?' : '¿Eres de...?')}
                 {step === 'deliverable' && '¿Qué quieres hacer...?'}
               </h1>
               <p className="text-sm text-slate-300 mt-1">
@@ -169,8 +180,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
                   'Personalizaremos tu espacio de trabajo según tu rol académico.'}
                 {step === 'year_or_subject' &&
                   (accountType === 'profesor'
-                    ? 'Filtra por año para mostrar Física y Química desde 3er año o Arte y Patrimonio en 1er y 2do año.'
-                    : 'Selecciona tu año actual para continuar.')}
+                    ? 'Puedes seleccionar una o varias materias. Filtra por año para Física y Química (3er año+) o Arte y Patrimonio (1er y 2do año).'
+                    : 'Selecciona tu año actual para continuar al último paso.')}
                 {step === 'deliverable' &&
                   'Elige el formato principal de proyectos que deseas crear.'}
               </p>
@@ -231,9 +242,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
                 </div>
               )}
 
-              {/* Teacher Subject Picker (with year filter) */}
+              {/* Teacher Multi-Subject Picker (with year filter) */}
               {step === 'year_or_subject' && accountType === 'profesor' && (
-                <div className="space-y-4">
+                <div className="space-y-5">
                   <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl overflow-x-auto">
                     <button
                       type="button"
@@ -263,25 +274,70 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ profile, onC
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {visibleTeacherSubjects.map((subject) => (
-                      <button
-                        key={subject}
-                        type="button"
-                        onClick={() => handleSelectTeacherSubject(subject)}
-                        className="group text-left px-4 py-3.5 rounded-xl border border-slate-200 hover:border-blue-600 hover:bg-blue-50/40 bg-white text-slate-800 transition-colors flex items-center justify-between gap-3"
-                      >
-                        <div>
-                          <div className="text-sm font-semibold text-slate-900">{subject}</div>
-                          {(subject === 'Física' || subject === 'Química') && (
-                            <div className="text-[11px] text-slate-500 mt-0.5">3er a 5to año</div>
-                          )}
-                          {subject === 'Arte y Patrimonio' && (
-                            <div className="text-[11px] text-slate-500 mt-0.5">1er y 2do año</div>
-                          )}
-                        </div>
-                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-700 shrink-0" />
-                      </button>
-                    ))}
+                    {visibleTeacherSubjects.map((subject) => {
+                      const isSelected = selectedTeacherSubjects.includes(subject);
+                      return (
+                        <button
+                          key={subject}
+                          type="button"
+                          onClick={() => handleToggleTeacherSubject(subject)}
+                          aria-pressed={isSelected}
+                          className={`group text-left px-4 py-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                            isSelected
+                              ? 'border-blue-700 bg-blue-50/70 ring-1 ring-blue-700 text-blue-950'
+                              : 'border-slate-200 hover:border-blue-500 hover:bg-slate-50 bg-white text-slate-800'
+                          }`}
+                        >
+                          <div>
+                            <div className="text-sm font-semibold text-slate-900">{subject}</div>
+                            {(subject === 'Física' || subject === 'Química') && (
+                              <div className="text-[11px] text-slate-500 mt-0.5">3er a 5to año</div>
+                            )}
+                            {subject === 'Arte y Patrimonio' && (
+                              <div className="text-[11px] text-slate-500 mt-0.5">1er y 2do año</div>
+                            )}
+                          </div>
+                          <div
+                            className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                              isSelected
+                                ? 'bg-blue-700 border-blue-700 text-white'
+                                : 'border-slate-300 bg-white text-transparent group-hover:border-blue-400'
+                            }`}
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="text-xs text-slate-600">
+                      {selectedTeacherSubjects.length === 0 ? (
+                        <span>Selecciona al menos una materia para continuar.</span>
+                      ) : (
+                        <span>
+                          <strong className="text-slate-900">
+                            {selectedTeacherSubjects.length}{' '}
+                            {selectedTeacherSubjects.length === 1
+                              ? 'materia seleccionada'
+                              : 'materias seleccionadas'}
+                            :
+                          </strong>{' '}
+                          {selectedTeacherSubjects.join(', ')}
+                        </span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={selectedTeacherSubjects.length === 0}
+                      onClick={handleConfirmTeacherSubjects}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <span>Continuar</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               )}

@@ -7,6 +7,7 @@ import {
   extractYearFromDetail,
   getPriceForProjectType,
   getSubjectsForYear,
+  parseTeacherSubjects,
   PricingConfig,
   PROJECT_TYPES,
   ProjectType,
@@ -44,12 +45,16 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
     return getSubjectsForYear(teacherYear === 'all' ? undefined : teacherYear);
   }, [isStudent, studentYear, teacherYear]);
 
+  const teacherSavedSubjects = useMemo(
+    () => (isStudent ? [] : parseTeacherSubjects(profile.subjectOrYear)),
+    [isStudent, profile.subjectOrYear]
+  );
+
   const initialSubject = useMemo(() => {
-    const parts = profile.subjectOrYear.split('·').map((s) => s.trim());
-    const candidate = parts.length > 1 ? parts[1] : parts[0];
-    if (availableSubjects.includes(candidate)) return candidate;
+    const matched = teacherSavedSubjects.find((s) => availableSubjects.includes(s));
+    if (matched) return matched;
     return availableSubjects[0] || 'Matemáticas';
-  }, [profile.subjectOrYear, availableSubjects]);
+  }, [teacherSavedSubjects, availableSubjects]);
 
   const [selectedSubject, setSelectedSubject] = useState(initialSubject);
   const [projectType, setProjectType] = useState<ProjectType>('Web');
@@ -179,7 +184,7 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
         userEmail: profile.email,
         userPhone: tPhone,
         userAccountType: isStudent ? 'estudiante' : 'profesor',
-        userSubjectOrYear: academicSummary.slice(0, 100),
+        userSubjectOrYear: academicSummary.slice(0, SCHEMA_LIMITS.subjectOrYearMax),
         projectType,
         title: tTitle,
         description: tDesc,

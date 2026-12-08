@@ -63,7 +63,7 @@ service cloud.firestore {
       && data.phone is string && data.phone.size() <= 30
       && data.role in ['user', 'admin']
       && data.accountType in ['pendiente', 'estudiante', 'profesor']
-      && data.subjectOrYear is string && data.subjectOrYear.size() <= 100
+      && data.subjectOrYear is string && data.subjectOrYear.size() <= 300
       && data.preferredDeliverables is string && data.preferredDeliverables.size() <= 100
       && data.onboardingCompleted is bool
       && data.createdAt is timestamp
@@ -91,7 +91,7 @@ service cloud.firestore {
       && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 160
       && data.userPhone is string && data.userPhone.size() >= 5 && data.userPhone.size() <= 30
       && data.userAccountType in ['estudiante', 'profesor']
-      && data.userSubjectOrYear is string && data.userSubjectOrYear.size() <= 100
+      && data.userSubjectOrYear is string && data.userSubjectOrYear.size() <= 300
       && data.projectType in ['Diapositivas', 'Web', 'App', 'Diapositivas Webs + Apps', 'Web + App', 'Todas las anteriores']
       && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
       && data.description is string && data.description.size() >= 5 && data.description.size() <= 2000

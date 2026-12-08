@@ -34,7 +34,7 @@
         },
         "subjectOrYear": {
           "type": "string",
-          "maxLength": 100
+          "maxLength": 300
         },
         "preferredDeliverables": {
           "type": "string",
@@ -102,7 +102,7 @@
         },
         "userSubjectOrYear": {
           "type": "string",
-          "maxLength": 100
+          "maxLength": 300
         },
         "projectType": {
           "type": "string",

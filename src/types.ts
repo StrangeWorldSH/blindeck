@@ -50,6 +50,15 @@ export function extractYearFromDetail(detail?: string): StudentYear | '' {
   return '';
 }
 
+export function parseTeacherSubjects(detail?: string): string[] {
+  if (!detail) return [];
+  const validSet = new Set<string>(TEACHER_SUBJECTS);
+  return detail
+    .split(',')
+    .map((part) => part.replace(/\s*\([^)]*\)\s*$/, '').trim())
+    .filter((subj) => validSet.has(subj));
+}
+
 export const DELIVERABLE_OPTIONS = [
   'Diapositivas',
   'Webs',
@@ -75,6 +84,7 @@ export const SCHEMA_LIMITS = {
   emailMax: 160,
   phoneMin: 5,
   phoneMax: 30,
+  subjectOrYearMax: 300,
   titleMin: 2,
   titleMax: 140,
   descriptionMin: 5,
