@@ -11,6 +11,7 @@ import {
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { PricingConfig, ProjectRequest, RequestStatus } from '../types';
 import { StatusIndicator } from './StatusIndicator';
+import academicBannerImg from '../assets/images/blindeck_academic_banner_1796689029785.jpg';
 
 interface ClientHomeViewProps {
   requests: ProjectRequest[];
@@ -32,6 +33,7 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expandedPreview, setExpandedPreview] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [bannerLoaded, setBannerLoaded] = useState(true);
 
   const counts = useMemo(() => {
     return {
@@ -78,64 +80,95 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Overview & Pricing Strip */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 grid grid-cols-2 sm:grid-cols-4 gap-4 items-center">
-          <div>
-            <div className="text-xs text-slate-500">Mis proyectos</div>
-            <div className="font-mono tabular-nums text-2xl font-bold text-slate-900 mt-0.5">
-              {counts.total}
+      {/* Immersive Studio Banner + Pricing & Stats */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between gap-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Resumen de proyectos</h2>
+              <p className="text-xs text-slate-500">
+                Estado en tiempo real de todas tus solicitudes enviadas
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={onOpenNewRequest}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold rounded-xl transition-colors whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nueva solicitud</span>
+            </button>
           </div>
-          <div>
-            <div className="text-xs text-slate-500">Pendientes</div>
-            <div className="font-mono tabular-nums text-2xl font-bold text-amber-700 mt-0.5">
-              {counts.pendiente}
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-slate-100">
+            <div>
+              <div className="text-xs text-slate-500">Total</div>
+              <div className="font-mono tabular-nums text-2xl font-bold text-slate-900 mt-0.5">
+                {counts.total}
+              </div>
             </div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500">Pago pendiente</div>
-            <div className="font-mono tabular-nums text-2xl font-bold text-indigo-700 mt-0.5">
-              {counts.pago}
+            <div>
+              <div className="text-xs text-slate-500">Pendientes</div>
+              <div className="font-mono tabular-nums text-2xl font-bold text-amber-700 mt-0.5">
+                {counts.pendiente}
+              </div>
             </div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500">Confirmados</div>
-            <div className="font-mono tabular-nums text-2xl font-bold text-emerald-700 mt-0.5">
-              {counts.confirmado}
+            <div>
+              <div className="text-xs text-slate-500">Pago pendiente</div>
+              <div className="font-mono tabular-nums text-2xl font-bold text-indigo-700 mt-0.5">
+                {counts.pago}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-slate-500">Confirmados</div>
+              <div className="font-mono tabular-nums text-2xl font-bold text-emerald-700 mt-0.5">
+                {counts.confirmado}
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-slate-900 text-white rounded-2xl p-5 flex items-center justify-between gap-4">
-          <div className="grid grid-cols-3 gap-4 flex-1">
+        <div className="lg:col-span-5 relative bg-slate-950 text-white rounded-2xl p-6 overflow-hidden flex flex-col justify-between gap-4">
+          {bannerLoaded && (
+            <img
+              src={academicBannerImg}
+              alt="Tarifas Blindeck"
+              referrerPolicy="no-referrer"
+              onError={() => setBannerLoaded(false)}
+              className="absolute inset-0 w-full h-full object-cover opacity-35"
+            />
+          )}
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-950/65"
+            aria-hidden="true"
+          />
+          <div className="relative z-10 flex items-center justify-between gap-2">
             <div>
-              <div className="text-[11px] text-slate-400">Web</div>
-              <div className="font-mono tabular-nums text-base font-bold mt-0.5">
+              <div className="text-xs text-blue-300 font-medium">Tarifas vigentes</div>
+              <div className="text-base font-bold mt-0.5">Crea con descuentos activos</div>
+            </div>
+          </div>
+
+          <div className="relative z-10 grid grid-cols-3 gap-3 pt-2 border-t border-white/15">
+            <div>
+              <div className="text-[11px] text-slate-300">Web</div>
+              <div className="font-mono tabular-nums text-xl font-bold mt-0.5">
                 ${pricing.webPrice.toFixed(0)}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">App</div>
-              <div className="font-mono tabular-nums text-base font-bold mt-0.5">
+              <div className="text-[11px] text-slate-300">App</div>
+              <div className="font-mono tabular-nums text-xl font-bold mt-0.5">
                 ${pricing.appPrice.toFixed(0)}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">Ambas</div>
-              <div className="font-mono tabular-nums text-base font-bold mt-0.5">
+              <div className="text-[11px] text-blue-200">Ambas</div>
+              <div className="font-mono tabular-nums text-xl font-bold text-blue-300 mt-0.5">
                 ${pricing.bothPrice.toFixed(0)}
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onOpenNewRequest}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Crear</span>
-          </button>
         </div>
       </div>
 

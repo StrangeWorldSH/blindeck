@@ -32,7 +32,7 @@ import {
   UserProfile,
 } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AuthView } from './components/AuthView';
+import { AuthView, PENDING_PHONE_STORAGE_KEY } from './components/AuthView';
 import { EmailVerificationView } from './components/EmailVerificationView';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { ClientHomeView } from './components/ClientHomeView';
@@ -138,11 +138,25 @@ function AppShell() {
           setProfile(snap.data() as UserProfile);
         } else {
           const email = (user.email || '').toLowerCase();
+          let savedPhone = '';
+          try {
+            const raw = localStorage.getItem(PENDING_PHONE_STORAGE_KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw) as { email?: string; phone?: string };
+              if (parsed.email === email && parsed.phone) {
+                savedPhone = parsed.phone.slice(0, 30);
+                localStorage.removeItem(PENDING_PHONE_STORAGE_KEY);
+              }
+            }
+          } catch {
+            // ignore storage errors
+          }
+
           const newProfile: UserProfile = {
             uid: user.uid,
             fullName: user.displayName?.trim() || email.split('@')[0] || 'Usuario',
             email,
-            phone: '',
+            phone: savedPhone,
             role: email === ADMIN_EMAIL ? 'admin' : 'user',
             accountType: 'pendiente',
             subjectOrYear: '',
