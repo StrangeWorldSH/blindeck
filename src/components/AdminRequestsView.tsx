@@ -54,14 +54,15 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
         r.title.toLowerCase().includes(q) ||
         r.userName.toLowerCase().includes(q) ||
         r.userEmail.toLowerCase().includes(q) ||
-        r.userPhone.toLowerCase().includes(q)
+        r.userPhone.toLowerCase().includes(q) ||
+        r.userSubjectOrYear.toLowerCase().includes(q)
       );
     });
   }, [requests, statusFilter, search]);
 
   const selected = useMemo(
-    () => requests.find((r) => r.id === selectedId) || filteredRequests[0] || null,
-    [requests, selectedId, filteredRequests]
+    () => filteredRequests.find((r) => r.id === selectedId) || filteredRequests[0] || null,
+    [filteredRequests, selectedId]
   );
 
   useEffect(() => {
@@ -140,7 +141,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
     <div className="space-y-6">
       {/* Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg overflow-x-auto">
+        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl overflow-x-auto">
           {(
             [
               { key: 'all', label: `Todas (${requests.length})` },
@@ -154,7 +155,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
               key={tab.key}
               type="button"
               onClick={() => setStatusFilter(tab.key)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 statusFilter === tab.key
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -172,7 +173,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar cliente, correo, teléfono o título..."
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>
       </div>
@@ -181,13 +182,13 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-4 space-y-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-24 bg-white border border-slate-200 rounded-xl animate-pulse" />
+              <div key={i} className="h-24 bg-white border border-slate-200 rounded-2xl animate-pulse" />
             ))}
           </div>
-          <div className="lg:col-span-8 h-[520px] bg-white border border-slate-200 rounded-xl animate-pulse" />
+          <div className="lg:col-span-8 h-[520px] bg-white border border-slate-200 rounded-2xl animate-pulse" />
         </div>
       ) : filteredRequests.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-sm text-slate-500">
+        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center text-sm text-slate-500">
           No hay solicitudes en esta categoría todavía.
         </div>
       ) : (
@@ -201,14 +202,14 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                   key={req.id}
                   type="button"
                   onClick={() => setSelectedId(req.id)}
-                  className={`w-full text-left p-4 rounded-xl border transition-colors ${
+                  className={`w-full text-left p-4 rounded-2xl border transition-all ${
                     isSelected
-                      ? 'bg-white border-blue-700 ring-1 ring-blue-700'
+                      ? 'bg-white border-blue-700 ring-1 ring-blue-700 shadow-xs'
                       : 'bg-white border-slate-200 hover:border-slate-300'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="text-sm font-semibold text-slate-900 line-clamp-1">
+                    <div className="text-sm font-bold text-slate-900 line-clamp-1">
                       {req.title}
                     </div>
                     <StatusIndicator status={req.status} />
@@ -230,7 +231,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
 
           {/* Selected Request Detail */}
           {selected && (
-            <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-6 space-y-6">
+            <div className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-6 space-y-6">
               {/* Header + Client Info */}
               <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-200">
                 <div>
@@ -249,7 +250,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                       email: selected.userEmail,
                     })
                   }
-                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium rounded-lg transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition-colors whitespace-nowrap"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                   <span>Escribir al cliente</span>
@@ -257,19 +258,19 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
               </div>
 
               {/* Client Contact & Academic Data */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-lg bg-slate-50 border border-slate-200 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm">
                 <div className="flex items-center gap-2.5">
                   <User className="w-4 h-4 text-slate-500 shrink-0" />
                   <div>
                     <div className="text-xs text-slate-500">Nombre completo</div>
-                    <div className="font-medium text-slate-900">{selected.userName}</div>
+                    <div className="font-semibold text-slate-900">{selected.userName}</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <Mail className="w-4 h-4 text-slate-500 shrink-0" />
                   <div className="min-w-0">
                     <div className="text-xs text-slate-500">Correo electrónico</div>
-                    <div className="font-medium text-slate-900 truncate">{selected.userEmail}</div>
+                    <div className="font-semibold text-slate-900 truncate">{selected.userEmail}</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2.5">
@@ -281,7 +282,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                 </div>
                 <div>
                   <div className="text-xs text-slate-500">Perfil académico</div>
-                  <div className="font-medium text-slate-900 capitalize">
+                  <div className="font-semibold text-slate-900 capitalize">
                     {selected.userAccountType} · {selected.userSubjectOrYear}
                   </div>
                 </div>
@@ -354,7 +355,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                         type="button"
                         disabled={updatingStatus}
                         onClick={() => void handleStatusChange(selected, st.key)}
-                        className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap ${
+                        className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap ${
                           active
                             ? 'bg-slate-900 text-white border-slate-900'
                             : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
@@ -371,7 +372,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
               <div className="pt-4 border-t border-slate-200 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                       <Code2 className="w-4 h-4 text-blue-700" />
                       <span>HTML para mostrar al cliente</span>
                     </h3>
@@ -390,7 +391,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                 </div>
 
                 {previewHtml ? (
-                  <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
+                  <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
                     <iframe
                       title="Previsualización Admin HTML"
                       srcDoc={htmlDraft}
@@ -404,7 +405,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                     value={htmlDraft}
                     onChange={(e) => setHtmlDraft(e.target.value)}
                     placeholder="<!doctype html><html><body><h1>Vista previa del proyecto</h1></body></html>"
-                    className="w-full p-3 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 bg-slate-50"
+                    className="w-full p-3 text-xs font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 bg-slate-50"
                   />
                 )}
 
@@ -421,7 +422,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                     type="button"
                     disabled={savingHtml}
                     onClick={() => void handleSaveHtml()}
-                    className="px-4 py-2 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap"
+                    className="px-4 py-2 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-xs font-semibold rounded-xl transition-colors whitespace-nowrap"
                   >
                     {savingHtml ? 'Guardando...' : 'Guardar HTML'}
                   </button>
@@ -434,8 +435,8 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
 
       {/* Confirm Link Modal */}
       {confirmModalReq && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Confirmar proyecto</h3>
@@ -466,7 +467,7 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                     value={linkInput}
                     onChange={(e) => setLinkInput(e.target.value)}
                     placeholder="https://tu-enlace-del-proyecto.com"
-                    className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
                 {linkError && <p className="text-xs text-red-600 mt-1.5">{linkError}</p>}
@@ -476,14 +477,14 @@ export const AdminRequestsView: React.FC<AdminRequestsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmModalReq(null)}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50"
+                  className="px-4 py-2 text-sm font-medium text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={updatingStatus}
-                  className="px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 rounded-lg"
+                  className="px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 rounded-xl"
                 >
                   {updatingStatus ? 'Confirmando...' : 'Guardar enlace y confirmar'}
                 </button>

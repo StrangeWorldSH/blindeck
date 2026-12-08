@@ -46,7 +46,7 @@ type ActiveTab = 'home' | 'messages' | 'solicitudes' | 'pricing';
 function AppShell() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [verificationTick, setVerificationTick] = useState(0);
+  const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -71,8 +71,8 @@ function AppShell() {
   } | null>(null);
 
   const isAdmin = useMemo(
-    () => Boolean(user?.emailVerified && user?.email?.toLowerCase() === ADMIN_EMAIL),
-    [user, verificationTick]
+    () => Boolean(isEmailVerified && user?.email?.toLowerCase() === ADMIN_EMAIL),
+    [user?.email, isEmailVerified]
   );
 
   // Handle Firebase email verification redirect link (?mode=verifyEmail&oobCode=...)
@@ -86,7 +86,7 @@ function AppShell() {
           if (auth.currentUser) {
             await reload(auth.currentUser);
             await auth.currentUser.getIdToken(true);
-            setVerificationTick((t) => t + 1);
+            setIsEmailVerified(Boolean(auth.currentUser.emailVerified));
           } else {
             setAuthNotice('Tu correo ha sido verificado. Ahora puedes iniciar sesión.');
           }
@@ -104,12 +104,14 @@ function AppShell() {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
+      setIsEmailVerified(Boolean(firebaseUser?.emailVerified));
       setAuthReady(true);
       if (!firebaseUser) {
         setProfile(null);
         setProfileLoading(false);
         setMyRequests([]);
         setAdminRequests([]);
+        setUnreadMessagesCount(0);
         setActiveTab('home');
       }
     });
@@ -118,7 +120,7 @@ function AppShell() {
 
   // Load or bootstrap user profile once verified
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) {
+    if (!authReady || !user || !isEmailVerified) {
       setProfileLoading(false);
       return;
     }
@@ -167,11 +169,11 @@ function AppShell() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, user?.uid, user?.emailVerified, verificationTick]);
+  }, [authReady, user?.uid, isEmailVerified]);
 
   // Subscribe to pricing config
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) return;
+    if (!authReady || !user || !isEmailVerified) return;
     const unsub = onSnapshot(
       doc(db, 'settings', 'pricing'),
       (snap) => {
@@ -184,24 +186,22 @@ function AppShell() {
       (err) => handleFirestoreError(err, OperationType.GET, 'settings/pricing')
     );
     return unsub;
-  }, [authReady, user?.uid, user?.emailVerified, verificationTick]);
+  }, [authReady, user?.uid, isEmailVerified]);
 
   // Subscribe to client's own requests
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) return;
+    if (!authReady || !user || !isEmailVerified) return;
     setMyRequestsLoading(true);
-    const q = query(
-      collection(db, 'requests'),
-      where('userId', '==', user.uid),
-      limit(50)
-    );
+    const q = query(collection(db, 'requests'), where('userId', '==', user.uid), limit(50));
     const unsub = onSnapshot(
       q,
       (snap) => {
         const items = snap.docs.map((d) => d.data() as ProjectRequest);
         items.sort((a, b) => {
-          const ta = (a.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
-          const tb = (b.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+          const ta =
+            (a.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? Date.now();
+          const tb =
+            (b.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? Date.now();
           return tb - ta;
         });
         setMyRequests(items);
@@ -210,11 +210,11 @@ function AppShell() {
       (err) => handleFirestoreError(err, OperationType.LIST, 'requests')
     );
     return unsub;
-  }, [authReady, user?.uid, user?.emailVerified, verificationTick]);
+  }, [authReady, user?.uid, isEmailVerified]);
 
   // Subscribe to ALL requests for Admin ("Solicitudes")
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified || !isAdmin) return;
+    if (!authReady || !user || !isEmailVerified || !isAdmin) return;
     setAdminRequestsLoading(true);
     const q = query(collection(db, 'requests'), orderBy('createdAt', 'desc'), limit(100));
     const unsub = onSnapshot(
@@ -226,11 +226,11 @@ function AppShell() {
       (err) => handleFirestoreError(err, OperationType.LIST, 'requests')
     );
     return unsub;
-  }, [authReady, user?.uid, user?.emailVerified, isAdmin]);
+  }, [authReady, user?.uid, isEmailVerified, isAdmin]);
 
   // Subscribe to unread conversation indicator
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) return;
+    if (!authReady || !user || !isEmailVerified) return;
     if (isAdmin) {
       const q = query(
         collection(db, 'conversations'),
@@ -258,19 +258,12 @@ function AppShell() {
       );
       return unsub;
     }
-  }, [authReady, user?.uid, user?.emailVerified, isAdmin]);
-
-  // Default admin to Solicitudes if they want, or keep Home accessible
-  useEffect(() => {
-    if (isAdmin && profile?.onboardingCompleted && activeTab === 'home') {
-      // Keep Home as default or let admin switch freely; we'll leave Home as default and highlight Solicitudes
-    }
-  }, [isAdmin, profile?.onboardingCompleted]);
+  }, [authReady, user?.uid, isEmailVerified, isAdmin]);
 
   if (!authReady) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="text-sm text-slate-500">Cargando AulaStudio...</div>
+        <div className="text-sm text-slate-500">Cargando Blindeck...</div>
       </div>
     );
   }
@@ -279,11 +272,11 @@ function AppShell() {
     return <AuthView initialNotice={authNotice} />;
   }
 
-  if (!user.emailVerified) {
+  if (!isEmailVerified) {
     return (
       <EmailVerificationView
         user={user}
-        onVerified={() => setVerificationTick((t) => t + 1)}
+        onVerified={() => setIsEmailVerified(true)}
       />
     );
   }
@@ -291,7 +284,7 @@ function AppShell() {
   if (profileLoading || !profile) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="text-sm text-slate-500">Preparando tu espacio de trabajo...</div>
+        <div className="text-sm text-slate-500">Preparando tu espacio en Blindeck...</div>
       </div>
     );
   }
@@ -319,9 +312,12 @@ function AppShell() {
   const NavItems = () => (
     <div className="flex flex-col h-full justify-between">
       <div className="space-y-6">
-        <div className="px-3 pt-1">
+        <div className="px-2 pt-1 flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-blue-700 text-white font-display font-extrabold text-base flex items-center justify-center shrink-0">
+            B
+          </div>
           <span className="text-lg font-extrabold tracking-tight text-slate-900 font-display whitespace-nowrap">
-            AulaStudio
+            Blindeck
           </span>
         </div>
 
@@ -332,7 +328,7 @@ function AppShell() {
               setActiveTab('home');
               setMobileMenuOpen(false);
             }}
-            className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+            className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-xl transition-colors whitespace-nowrap ${
               activeTab === 'home'
                 ? 'bg-blue-50 text-blue-800'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -350,7 +346,7 @@ function AppShell() {
               setActiveTab('messages');
               setMobileMenuOpen(false);
             }}
-            className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+            className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-xl transition-colors whitespace-nowrap ${
               activeTab === 'messages'
                 ? 'bg-blue-50 text-blue-800'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -376,7 +372,7 @@ function AppShell() {
                   setActiveTab('solicitudes');
                   setMobileMenuOpen(false);
                 }}
-                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-xl transition-colors whitespace-nowrap ${
                   activeTab === 'solicitudes'
                     ? 'bg-blue-50 text-blue-800'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -399,7 +395,7 @@ function AppShell() {
                   setActiveTab('pricing');
                   setMobileMenuOpen(false);
                 }}
-                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-xl transition-colors whitespace-nowrap ${
                   activeTab === 'pricing'
                     ? 'bg-blue-50 text-blue-800'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -427,7 +423,7 @@ function AppShell() {
         <button
           type="button"
           onClick={() => signOut(auth)}
-          className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+          className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-xl transition-colors"
         >
           <LogOut className="w-4 h-4" />
           <span>Cerrar sesión</span>
@@ -485,7 +481,7 @@ function AppShell() {
             type="button"
             onClick={() => setShowNewRequestModal(true)}
             aria-label="Crear nueva solicitud"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span className="hidden sm:inline">Nueva solicitud</span>

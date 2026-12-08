@@ -33,6 +33,15 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
   const [expandedPreview, setExpandedPreview] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
+  const counts = useMemo(() => {
+    return {
+      total: requests.length,
+      pendiente: requests.filter((r) => r.status === 'pendiente').length,
+      pago: requests.filter((r) => r.status === 'pago_pendiente').length,
+      confirmado: requests.filter((r) => r.status === 'confirmado').length,
+    };
+  }, [requests]);
+
   const filteredRequests = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return requests.filter((req) => {
@@ -41,14 +50,15 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
       return (
         req.title.toLowerCase().includes(q) ||
         req.projectType.toLowerCase().includes(q) ||
-        req.topic.toLowerCase().includes(q)
+        req.topic.toLowerCase().includes(q) ||
+        req.userSubjectOrYear.toLowerCase().includes(q)
       );
     });
   }, [requests, statusFilter, searchQuery]);
 
   const selectedRequest = useMemo(
-    () => requests.find((r) => r.id === selectedId) || filteredRequests[0] || null,
-    [requests, selectedId, filteredRequests]
+    () => filteredRequests.find((r) => r.id === selectedId) || filteredRequests[0] || null,
+    [filteredRequests, selectedId]
   );
 
   const handleCancelPending = async (req: ProjectRequest) => {
@@ -68,41 +78,70 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Pricing Summary Strip */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div>
-          <div className="text-xs text-slate-500">Web</div>
-          <div className="font-mono tabular-nums text-lg font-bold text-slate-900 mt-0.5">
-            ${pricing.webPrice.toFixed(2)} {pricing.currency}
+      {/* Top Overview & Pricing Strip */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 grid grid-cols-2 sm:grid-cols-4 gap-4 items-center">
+          <div>
+            <div className="text-xs text-slate-500">Mis proyectos</div>
+            <div className="font-mono tabular-nums text-2xl font-bold text-slate-900 mt-0.5">
+              {counts.total}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-slate-500">Pendientes</div>
+            <div className="font-mono tabular-nums text-2xl font-bold text-amber-700 mt-0.5">
+              {counts.pendiente}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-slate-500">Pago pendiente</div>
+            <div className="font-mono tabular-nums text-2xl font-bold text-indigo-700 mt-0.5">
+              {counts.pago}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-slate-500">Confirmados</div>
+            <div className="font-mono tabular-nums text-2xl font-bold text-emerald-700 mt-0.5">
+              {counts.confirmado}
+            </div>
           </div>
         </div>
-        <div>
-          <div className="text-xs text-slate-500">App</div>
-          <div className="font-mono tabular-nums text-lg font-bold text-slate-900 mt-0.5">
-            ${pricing.appPrice.toFixed(2)} {pricing.currency}
+
+        <div className="lg:col-span-5 bg-slate-900 text-white rounded-2xl p-5 flex items-center justify-between gap-4">
+          <div className="grid grid-cols-3 gap-4 flex-1">
+            <div>
+              <div className="text-[11px] text-slate-400">Web</div>
+              <div className="font-mono tabular-nums text-base font-bold mt-0.5">
+                ${pricing.webPrice.toFixed(0)}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-400">App</div>
+              <div className="font-mono tabular-nums text-base font-bold mt-0.5">
+                ${pricing.appPrice.toFixed(0)}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-400">Ambas</div>
+              <div className="font-mono tabular-nums text-base font-bold mt-0.5">
+                ${pricing.bothPrice.toFixed(0)}
+              </div>
+            </div>
           </div>
-        </div>
-        <div>
-          <div className="text-xs text-slate-500">Ambas (Web + App)</div>
-          <div className="font-mono tabular-nums text-lg font-bold text-slate-900 mt-0.5">
-            ${pricing.bothPrice.toFixed(2)} {pricing.currency}
-          </div>
-        </div>
-        <div className="flex items-center sm:justify-end">
           <button
             type="button"
             onClick={onOpenNewRequest}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>Crear proyecto</span>
+            <span>Crear</span>
           </button>
         </div>
       </div>
 
       {/* Filters & Search Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg overflow-x-auto">
+        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl overflow-x-auto">
           {(
             [
               { key: 'all', label: 'Todos' },
@@ -116,7 +155,7 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
               key={tab.key}
               type="button"
               onClick={() => setStatusFilter(tab.key)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 statusFilter === tab.key
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -127,14 +166,14 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
           ))}
         </div>
 
-        <div className="relative w-full md:w-64">
+        <div className="relative w-full md:w-72">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar proyecto..."
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+            placeholder="Buscar proyecto o materia..."
+            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>
       </div>
@@ -144,20 +183,20 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 space-y-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-24 bg-white border border-slate-200 rounded-xl animate-pulse" />
+              <div key={i} className="h-24 bg-white border border-slate-200 rounded-2xl animate-pulse" />
             ))}
           </div>
-          <div className="lg:col-span-7 h-96 bg-white border border-slate-200 rounded-xl animate-pulse" />
+          <div className="lg:col-span-7 h-96 bg-white border border-slate-200 rounded-2xl animate-pulse" />
         </div>
       ) : filteredRequests.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-700 flex items-center justify-center mx-auto">
+        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center mx-auto">
             <Plus className="w-6 h-6" />
           </div>
           <div className="space-y-1 max-w-md mx-auto">
-            <h3 className="text-base font-semibold text-slate-900">
+            <h3 className="text-base font-bold text-slate-900">
               {requests.length === 0
-                ? 'Aún no tienes solicitudes enviadas'
+                ? 'Aún no tienes proyectos en Blindeck'
                 : 'Ningún proyecto coincide con este filtro'}
             </h3>
             <p className="text-sm text-slate-500">
@@ -170,7 +209,7 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
             <button
               type="button"
               onClick={onOpenNewRequest}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium rounded-lg transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold rounded-xl transition-colors"
             >
               <Plus className="w-4 h-4" />
               <span>Nueva solicitud</span>
@@ -188,22 +227,25 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
                   key={req.id}
                   type="button"
                   onClick={() => setSelectedId(req.id)}
-                  className={`w-full text-left p-4 rounded-xl border transition-colors ${
+                  className={`w-full text-left p-4 rounded-2xl border transition-all ${
                     isSelected
-                      ? 'bg-white border-blue-700 ring-1 ring-blue-700'
+                      ? 'bg-white border-blue-700 ring-1 ring-blue-700 shadow-xs'
                       : 'bg-white border-slate-200 hover:border-slate-300'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-sm font-semibold text-slate-900 line-clamp-1">
+                    <h3 className="text-sm font-bold text-slate-900 line-clamp-1">
                       {req.title}
                     </h3>
                     <StatusIndicator status={req.status} />
                   </div>
+                  <div className="mt-1.5 text-xs text-slate-600 truncate">
+                    {req.userSubjectOrYear}
+                  </div>
                   <div className="mt-2 flex items-center gap-2 text-xs text-slate-500 flex-wrap">
                     <span>{req.projectType}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">
+                    <span className="font-mono tabular-nums font-medium text-slate-700">
                       ${req.finalPrice.toFixed(2)} {pricing.currency}
                     </span>
                     <span aria-hidden="true">·</span>
@@ -219,14 +261,16 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
 
           {/* Selected Project Detail + HTML Preview */}
           {selectedRequest && (
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-6">
+            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-6">
               <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-200">
                 <div>
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
                     <span>{selectedRequest.projectType}</span>
                     <span aria-hidden="true">·</span>
+                    <span>{selectedRequest.userSubjectOrYear}</span>
+                    <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums">
-                      Entrega solicitada: {selectedRequest.dueDate}
+                      Entrega: {selectedRequest.dueDate}
                     </span>
                   </div>
                   <h2 className="text-xl font-bold text-slate-900 mt-1">
@@ -240,10 +284,10 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
               {selectedRequest.status === 'confirmado' &&
                 selectedRequest.deliveryLink &&
                 isSafeHttpUrl(selectedRequest.deliveryLink) && (
-                  <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <div className="text-sm font-semibold text-emerald-950">
-                        Tu proyecto está confirmado y listo
+                      <div className="text-sm font-bold text-emerald-950">
+                        Proyecto confirmado y entregado
                       </div>
                       <p className="text-xs text-emerald-800 mt-0.5 break-all">
                         {selectedRequest.deliveryLink}
@@ -253,7 +297,7 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
                       href={selectedRequest.deliveryLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0"
                     >
                       <span>Abrir enlace</span>
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -262,9 +306,9 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
                 )}
 
               {selectedRequest.status === 'pago_pendiente' && (
-                <div className="p-4 rounded-lg bg-indigo-50 border border-indigo-200 text-sm text-indigo-900">
+                <div className="p-4 rounded-xl bg-indigo-50 border border-indigo-200 text-sm text-indigo-900">
                   Tu solicitud está en estado <strong>Pago pendiente</strong>. Revisa la sección{' '}
-                  <strong>Mensajes</strong> para coordinar el pago con el administrador.
+                  <strong>Mensajes</strong> para coordinar el pago con administración.
                 </div>
               )}
 
@@ -313,7 +357,7 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
                     type="button"
                     disabled={cancellingId === selectedRequest.id}
                     onClick={() => void handleCancelPending(selectedRequest)}
-                    className="px-3 py-1.5 text-xs font-medium text-red-700 border border-red-200 hover:bg-red-50 rounded-lg transition-colors"
+                    className="px-3.5 py-1.5 text-xs font-medium text-red-700 border border-red-200 hover:bg-red-50 rounded-xl transition-colors"
                   >
                     {cancellingId === selectedRequest.id
                       ? 'Cancelando...'
@@ -327,11 +371,11 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
                 <div className="pt-4 border-t border-slate-200 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-900">
+                      <h3 className="text-sm font-bold text-slate-900">
                         Vista previa entregada
                       </h3>
                       <p className="text-xs text-slate-500">
-                        Cargada directamente por el administrador para este proyecto.
+                        Cargada directamente para este proyecto.
                       </p>
                     </div>
                     <button
@@ -356,8 +400,8 @@ export const ClientHomeView: React.FC<ClientHomeViewProps> = ({
                   <div
                     className={
                       expandedPreview
-                        ? 'fixed inset-4 z-50 bg-white border border-slate-300 rounded-xl shadow-2xl flex flex-col overflow-hidden'
-                        : 'border border-slate-200 rounded-lg overflow-hidden bg-white'
+                        ? 'fixed inset-4 z-50 bg-white border border-slate-300 rounded-2xl shadow-2xl flex flex-col overflow-hidden'
+                        : 'border border-slate-200 rounded-xl overflow-hidden bg-white'
                     }
                   >
                     {expandedPreview && (

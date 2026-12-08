@@ -4,11 +4,15 @@ import { Check, Tag, X } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   DiscountCode,
+  extractYearFromDetail,
   getPriceForProjectType,
+  getSubjectsForYear,
   PricingConfig,
   PROJECT_TYPES,
   ProjectType,
   SCHEMA_LIMITS,
+  STUDENT_YEARS,
+  StudentYear,
   UserProfile,
 } from '../types';
 
@@ -25,6 +29,29 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
   onClose,
   onCreated,
 }) => {
+  const isStudent = profile.accountType !== 'profesor';
+  const studentYear = useMemo(
+    () => extractYearFromDetail(profile.subjectOrYear) || '1er año',
+    [profile.subjectOrYear]
+  );
+
+  const [teacherYear, setTeacherYear] = useState<StudentYear | 'all'>('all');
+
+  const availableSubjects = useMemo(() => {
+    if (isStudent) {
+      return getSubjectsForYear(studentYear);
+    }
+    return getSubjectsForYear(teacherYear === 'all' ? undefined : teacherYear);
+  }, [isStudent, studentYear, teacherYear]);
+
+  const initialSubject = useMemo(() => {
+    const parts = profile.subjectOrYear.split('·').map((s) => s.trim());
+    const candidate = parts.length > 1 ? parts[1] : parts[0];
+    if (availableSubjects.includes(candidate)) return candidate;
+    return availableSubjects[0] || 'Matemáticas';
+  }, [profile.subjectOrYear, availableSubjects]);
+
+  const [selectedSubject, setSelectedSubject] = useState(initialSubject);
   const [projectType, setProjectType] = useState<ProjectType>('Web');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -41,6 +68,14 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleTeacherYearChange = (nextYear: StudentYear | 'all') => {
+    setTeacherYear(nextYear);
+    const valid = getSubjectsForYear(nextYear === 'all' ? undefined : nextYear);
+    if (!valid.includes(selectedSubject)) {
+      setSelectedSubject(valid[0] || 'Matemáticas');
+    }
+  };
 
   const basePrice = useMemo(
     () => getPriceForProjectType(projectType, pricing),
@@ -125,6 +160,12 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
       return;
     }
 
+    const academicSummary = isStudent
+      ? `${studentYear} · ${selectedSubject}`
+      : teacherYear === 'all'
+        ? selectedSubject
+        : `${teacherYear} · ${selectedSubject}`;
+
     setSubmitting(true);
     const requestId = `req_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const reqRef = doc(db, 'requests', requestId);
@@ -137,8 +178,8 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
         userName: profile.fullName,
         userEmail: profile.email,
         userPhone: tPhone,
-        userAccountType: profile.accountType === 'profesor' ? 'profesor' : 'estudiante',
-        userSubjectOrYear: profile.subjectOrYear || 'Sin especificar',
+        userAccountType: isStudent ? 'estudiante' : 'profesor',
+        userSubjectOrYear: academicSummary.slice(0, 100),
         projectType,
         title: tTitle,
         description: tDesc,
@@ -174,20 +215,20 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl my-8 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl my-8 overflow-hidden shadow-xl">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 bg-slate-50/70">
           <div>
             <h2 className="text-lg font-bold text-slate-900">¿Qué quieres crear?</h2>
             <p className="text-xs text-slate-500">
-              Elige el formato y completa los detalles de tu solicitud.
+              Blindeck · Configura el formato, materia y detalles de entrega.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar modal"
-            className="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100"
+            className="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60"
           >
             <X className="w-5 h-5" />
           </button>
@@ -208,9 +249,9 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
                     key={type}
                     type="button"
                     onClick={() => setProjectType(type)}
-                    className={`p-3 rounded-lg border text-left transition-colors ${
+                    className={`p-3 rounded-xl border text-left transition-all ${
                       selected
-                        ? 'border-blue-700 bg-blue-50 text-blue-950'
+                        ? 'border-blue-700 bg-blue-50 text-blue-950 ring-1 ring-blue-700'
                         : 'border-slate-200 hover:border-slate-300 bg-white text-slate-800'
                     }`}
                   >
@@ -224,8 +265,42 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
             </div>
           </div>
 
+          {/* Selector de Año (Profesores) y Materia filtrada */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-slate-700">
+                Materia del proyecto ({isStudent ? studentYear : 'según año seleccionado'})
+              </label>
+              {!isStudent && (
+                <select
+                  value={teacherYear}
+                  onChange={(e) => handleTeacherYearChange(e.target.value as StudentYear | 'all')}
+                  className="px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                >
+                  <option value="all">Todos los años</option>
+                  {STUDENT_YEARS.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <select
+              value={selectedSubject}
+              onChange={(e) => setSelectedSubject(e.target.value)}
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              {availableSubjects.map((subj) => (
+                <option key={subj} value={subj}>
+                  {subj}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {error && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800">
               {error}
             </div>
           )}
@@ -242,8 +317,8 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 maxLength={SCHEMA_LIMITS.titleMax}
-                placeholder="Ej. Calculadora interactiva de Física"
-                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                placeholder="Ej. Simulador de Leyes de Newton"
+                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -255,8 +330,8 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 maxLength={SCHEMA_LIMITS.descriptionMax}
-                placeholder="Explica qué secciones o funciones debe incluir tu proyecto..."
-                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                placeholder="Explica qué secciones, ejercicios o funciones debe incluir..."
+                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -270,8 +345,8 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 maxLength={SCHEMA_LIMITS.topicMax}
-                placeholder="Ej. Leyes de Newton y movimiento rectilíneo"
-                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                placeholder="Ej. Movimiento rectilíneo uniforme"
+                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -285,8 +360,8 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
                 value={style}
                 onChange={(e) => setStyle(e.target.value)}
                 maxLength={SCHEMA_LIMITS.styleMax}
-                placeholder="Ej. Minimalista, colores azul y blanco, moderno"
-                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                placeholder="Ej. Moderno, limpio, azul y blanco"
+                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -299,7 +374,7 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
                 required
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -314,7 +389,7 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
                 onChange={(e) => setPhone(e.target.value)}
                 maxLength={SCHEMA_LIMITS.phoneMax}
                 placeholder="Ej. +58 412 1234567"
-                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -327,8 +402,8 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 maxLength={SCHEMA_LIMITS.notesMax}
-                placeholder="Referencias, número de diapositivas o instrucciones extra"
-                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                placeholder="Referencias, cantidad de láminas o instrucciones extra"
+                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
           </div>
@@ -344,14 +419,14 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
                   onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
                   placeholder="Código de descuento (opcional)"
                   maxLength={SCHEMA_LIMITS.discountCodeMax}
-                  className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg font-mono uppercase focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl font-mono uppercase focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => void handleApplyDiscount()}
                 disabled={checkingCode}
-                className="px-4 py-2 text-sm font-medium border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 whitespace-nowrap"
+                className="px-4 py-2 text-sm font-medium border border-slate-300 text-slate-700 rounded-xl hover:bg-slate-50 whitespace-nowrap"
               >
                 {checkingCode ? 'Validando...' : 'Aplicar código'}
               </button>
@@ -367,7 +442,7 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
               </p>
             )}
 
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <div className="text-sm text-slate-600">
                 <span>Total estimado: </span>
                 {discountPercent > 0 && (
@@ -383,7 +458,7 @@ export const NewRequestModal: React.FC<NewRequestModalProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2.5 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap"
+                className="px-5 py-2.5 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors whitespace-nowrap"
               >
                 {submitting ? 'Enviando...' : 'Subir solicitud a la IA'}
               </button>

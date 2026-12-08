@@ -36,7 +36,7 @@ export const EmailVerificationView: React.FC<EmailVerificationViewProps> = ({
         onVerified();
       } else {
         setError(
-          'Tu correo aún aparece como no verificado. Revisa tu bandeja de entrada o spam y haz clic en el enlace enviado por Firebase.'
+          'Tu correo aún aparece como no verificado. Revisa tu bandeja de entrada o spam y abre el enlace enviado por Firebase.'
         );
       }
     } catch (err) {
@@ -54,7 +54,6 @@ export const EmailVerificationView: React.FC<EmailVerificationViewProps> = ({
     setStatusMessage(null);
     setChecking(true);
     try {
-      // Extract oobCode if user pasted the entire verification URL
       let oobCode = cleaned;
       if (cleaned.includes('oobCode=')) {
         const parsed = new URL(cleaned);
@@ -76,7 +75,9 @@ export const EmailVerificationView: React.FC<EmailVerificationViewProps> = ({
     setStatusMessage(null);
     setResending(true);
     try {
-      await sendEmailVerification(user, { url: window.location.origin });
+      await sendEmailVerification(user, {
+        url: window.location.origin + window.location.pathname,
+      });
       setStatusMessage('Hemos enviado un nuevo correo de verificación a tu dirección.');
       setCooldown(45);
     } catch (err) {
@@ -92,10 +93,16 @@ export const EmailVerificationView: React.FC<EmailVerificationViewProps> = ({
 
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-      <div className="max-w-lg w-full bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-6">
+      <div className="max-w-lg w-full bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs space-y-6">
         <div className="flex items-start justify-between gap-4">
-          <div className="w-11 h-11 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-            <MailCheck className="w-5 h-5" />
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+              <MailCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-slate-400 font-display">Blindeck</div>
+              <h1 className="text-xl font-bold text-slate-900">Verifica tu correo electrónico</h1>
+            </div>
           </div>
           <button
             type="button"
@@ -103,27 +110,24 @@ export const EmailVerificationView: React.FC<EmailVerificationViewProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900"
           >
             <LogOut className="w-3.5 h-3.5" />
-            Cerrar sesión
+            Salir
           </button>
         </div>
 
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold text-slate-900">Verifica tu correo electrónico</h1>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Firebase envió un mensaje de verificación a{' '}
-            <span className="font-medium text-slate-900">{user.email}</span>. Ábrelo y confirma tu
-            cuenta para acceder al panel.
-          </p>
-        </div>
+        <p className="text-sm text-slate-600 leading-relaxed">
+          Firebase envió un mensaje de verificación a{' '}
+          <span className="font-semibold text-slate-900">{user.email}</span>. Ábrelo y confirma tu
+          cuenta para continuar.
+        </p>
 
         {statusMessage && (
-          <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
             {statusMessage}
           </div>
         )}
 
         {error && (
-          <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
+          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800">
             {error}
           </div>
         )}
@@ -133,7 +137,7 @@ export const EmailVerificationView: React.FC<EmailVerificationViewProps> = ({
             type="button"
             onClick={handleCheckVerification}
             disabled={checking}
-            className="w-full py-2.5 px-4 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
+            className="w-full py-2.5 px-4 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>{checking ? 'Verificando...' : 'Ya verifiqué mi correo'}</span>
@@ -143,7 +147,7 @@ export const EmailVerificationView: React.FC<EmailVerificationViewProps> = ({
             type="button"
             onClick={handleResend}
             disabled={resending || cooldown > 0}
-            className="w-full py-2.5 px-4 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-60 text-slate-700 text-sm font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
+            className="w-full py-2.5 px-4 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-60 text-slate-700 text-sm font-medium rounded-xl transition-colors flex items-center justify-center gap-2"
           >
             <RefreshCw className="w-4 h-4" />
             <span>
@@ -168,13 +172,13 @@ export const EmailVerificationView: React.FC<EmailVerificationViewProps> = ({
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value)}
                 placeholder="Pega el código o URL de verificación"
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
             <button
               type="submit"
               disabled={checking || !codeInput.trim()}
-              className="px-4 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
+              className="px-4 py-2 text-sm font-medium bg-slate-900 text-white rounded-xl hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
             >
               Validar
             </button>

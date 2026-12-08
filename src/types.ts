@@ -25,6 +25,31 @@ export const STUDENT_YEARS = [
   '5to año',
 ] as const;
 
+export type StudentYear = (typeof STUDENT_YEARS)[number];
+
+const EARLY_ONLY_SUBJECTS = new Set(['Arte y Patrimonio']);
+const UPPER_ONLY_SUBJECTS = new Set(['Física', 'Química']);
+
+export function getSubjectsForYear(year?: string): string[] {
+  if (!year) return [...TEACHER_SUBJECTS];
+  const isEarlyYear = year === '1er año' || year === '2do año';
+  const isUpperYear = year === '3er año' || year === '4to año' || year === '5to año';
+
+  return TEACHER_SUBJECTS.filter((subject) => {
+    if (isEarlyYear && UPPER_ONLY_SUBJECTS.has(subject)) return false;
+    if (isUpperYear && EARLY_ONLY_SUBJECTS.has(subject)) return false;
+    return true;
+  });
+}
+
+export function extractYearFromDetail(detail?: string): StudentYear | '' {
+  if (!detail) return '';
+  for (const year of STUDENT_YEARS) {
+    if (detail.startsWith(year)) return year;
+  }
+  return '';
+}
+
 export const DELIVERABLE_OPTIONS = [
   'Diapositivas',
   'Webs',
